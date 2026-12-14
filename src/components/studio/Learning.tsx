@@ -513,23 +513,26 @@ function Evidence() {
           </strong>
           <div
             className="answerHistory"
+            role="group"
             aria-label="Последние 20 ответов, новые справа"
           >
             {recent
               .slice(0, 20)
               .reverse()
-              .map((a, i) => (
-                <span
-                  key={i}
-                  title={
-                    lessons.find((x) => x.lesson.id === a.lessonId)?.lesson
-                      .title
-                  }
-                  data-pass={a.correct}
-                >
-                  {a.correct ? "✓" : "×"}
-                </span>
-              ))}
+              .map((a, i) => {
+                const title = lessons.find((x) => x.lesson.id === a.lessonId)?.lesson.title ?? "Урок";
+                return (
+                  <span
+                    key={i}
+                    role="img"
+                    aria-label={(a.correct ? "Верно: " : "Неверно: ") + title}
+                    title={title}
+                    data-pass={a.correct}
+                  >
+                    {a.correct ? "✓" : "×"}
+                  </span>
+                );
+              })}
           </div>
           <h3>На повторение</h3>
           {!weak.length && (

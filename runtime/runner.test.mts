@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   hostProblem,
+  cppStatus,
+  timedPhase,
   isolationGuard,
   validStandard,
   configuredImage,
@@ -123,4 +125,99 @@ test("Проверка из терминала: без явного opt-in ко�
   });
   assert.equal(help.status, 0);
   assert.match(help.stdout, /--verify/);
+});
+
+test("Обёртка GNU timeout: обычные выходы 124 и 90 не подменяют таймаут и фазу", () => {
+  // Только встроенная фикстура оболочки. Ни Podman, ни компилятор,
+  // ни пользовательский код в этом тесте не запускаются.
+  const result = spawnSync(
+    "/bin/sh",
+    [
+      "-c",
+      [
+        "set -eu",
+        "status_tag=STUB",
+        timedPhase,
+        "timed_phase compile 1s /bin/true 3>&2 4>&1",
+        "timed_phase run 1s /bin/sh -c 'printf ok; printf warning >&2; exit 124' 3>&2 4>&1",
+      ].join("\n"),
+    ],
+    { encoding: "utf8", timeout: 3000 },
+  );
+  assert.equal(result.status, 124);
+  assert.equal(result.stdout, "ok");
+  assert.deepEqual(cppStatus(result.stderr, "STUB", "run", false), {
+    phase: "run",
+    stderr: "warning",
+    timedOut: false,
+  });
+  const returned90 = spawnSync(
+    "/bin/sh",
+    [
+      "-c",
+      [
+        "set -eu",
+        "status_tag=STUB",
+        timedPhase,
+        "timed_phase run 1s /bin/sh -c 'exit 90' 3>&2 4>&1",
+      ].join("\n"),
+    ],
+    { encoding: "utf8", timeout: 3000 },
+  );
+  assert.equal(returned90.status, 90);
+  assert.deepEqual(cppStatus(returned90.stderr, "STUB", "run", false), {
+    phase: "run",
+    stderr: "",
+    timedOut: false,
+  });
+});
+
+test("Обёртка: реальный таймаут sleep в фикстуре прерывает этап до перехода к следующему", () => {
+  for (const phase of ["compile", "run"]) {
+    const timed = spawnSync(
+      "/bin/sh",
+      [
+        "-c",
+        [
+          "set -eu",
+          "status_tag=STUB",
+          timedPhase,
+          "timed_phase " + phase + " 0.1s /bin/sleep 3 3>&2 4>&1",
+          "printf unexpected",
+        ].join("\n"),
+      ],
+      { encoding: "utf8", timeout: 3000 },
+    );
+    assert.equal(timed.status, 124);
+    assert.equal(timed.stdout, "");
+    const status = cppStatus(timed.stderr, "STUB", "run", false);
+    assert.equal(status.phase, phase);
+    assert.equal(status.timedOut, true);
+    assert.doesNotMatch(status.stderr, /STUB/);
+  }
+  assert.equal(cppStatus("", "STUB", "run", true).timedOut, true);
+});
+
+test("Обёртка: код ошибки компиляции и потоки данных не изменяются", () => {
+  const failed = spawnSync(
+    "/bin/sh",
+    [
+      "-c",
+      [
+        "set -eu",
+        "status_tag=STUB",
+        timedPhase,
+        "timed_phase compile 1s /bin/sh -c 'cat; printf error >&2; exit 2' 3>&2 4>&1",
+        "printf unexpected",
+      ].join("\n"),
+    ],
+    { encoding: "utf8", timeout: 3000, input: "Ввод\n" },
+  );
+  assert.equal(failed.status, 2);
+  assert.equal(failed.stdout, "Ввод\n");
+  assert.deepEqual(cppStatus(failed.stderr, "STUB", "run", false), {
+    phase: "compile",
+    stderr: "error",
+    timedOut: false,
+  });
 });

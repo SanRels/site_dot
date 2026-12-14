@@ -157,6 +157,45 @@ function containerArgs(name: string, image: string, script: string, allowExec: b
 
 const cancelled = { available: false as const, reason: "Запуск отменён." };
 
+// GNU timeout -v пишет о посланном сигнале в собственный stderr.
+// Дескрипторы 3 и 4 передают оба потока программы напрямую в исходные
+// ограниченные каналы. В переменную попадают только сообщения timeout.
+// Поля ниже служат диагностике, не разрешению запуска и не зачёту работы.
+export const timedPhase = [
+  "timed_phase() {",
+  '  phase=$1; duration=$2; shift 2',
+  '  rc=0',
+  '  diag=$(timeout -v -k 1s "$duration" /bin/sh -c \'exec "$@" 2>&3 3>&-\' sh "$@" 2>&1 >&4 4>&-) || rc=$?',
+  '  if [ "$rc" -ne 0 ]; then',
+  '    cause=exit',
+  '    if [ -n "$diag" ]; then',
+  '      printf "%s\\n" "$diag" >&2',
+  '      case "$rc" in 124|137) cause=timeout ;; esac',
+  '    fi',
+  '    printf "\\n%s:%s:%s\\n" "$status_tag" "$phase" "$cause" >&2',
+  '    return "$rc"',
+  '  fi',
+  '}',
+].join("\n");
+
+export function cppStatus(
+  stderr: string, tag: string, action: "compile" | "run", outerTimeout: boolean,
+) {
+  for (const phase of ["compile", "run"] as const) {
+    for (const cause of ["timeout", "exit"]) {
+      const suffix = "\n" + tag + ":" + phase + ":" + cause + "\n";
+      if (stderr.endsWith(suffix)) {
+        return {
+          phase,
+          stderr: stderr.slice(0, -suffix.length),
+          timedOut: outerTimeout || cause === "timeout",
+        };
+      }
+    }
+  }
+  return { phase: action, stderr, timedOut: outerTimeout };
+}
+
 export async function runCpp(source: string, stdin: string, action: "compile" | "run", standard: CppStandard = "c++20", signal?: AbortSignal) {
   if (!validStandard(standard)) return { available: false as const, reason: "Выберите C++17 или C++20." };
   if (signal?.aborted) return cancelled;
@@ -167,15 +206,18 @@ export async function runCpp(source: string, stdin: string, action: "compile" | 
     if (signal?.aborted) return cancelled;
     if (!status.available) return status;
     const name = "dev-academy-" + randomUUID();
+    const tag = 'ACADEMY_STATUS_' + randomUUID();
     let result: ProcessResult;
     let cleaned = false;
     try {
       const script = [
         "set -eu",
+        "status_tag=" + tag,
+        timedPhase,
         "IFS= read -r source; printf '%s' \"$source\" | base64 -d > /work/main.cpp",
         "cat > /work/stdin",
-        `if ! timeout -k 1s 9s g++ -std=${standard} -Wall -Wextra -pedantic /work/main.cpp -o /work/program; then exit 90; fi`,
-        ...(action === "run" ? ["exec timeout -k 1s 3s /work/program </work/stdin"] : []),
+        `timed_phase compile 9s g++ -std=${standard} -Wall -Wextra -pedantic /work/main.cpp -o /work/program 3>&2 4>&1`,
+        ...(action === "run" ? ["timed_phase run 3s /work/program </work/stdin 3>&2 4>&1"] : []),
       ].join("\n");
       result = await processRun(containerArgs(name, status.image, script, true), Buffer.from(source).toString("base64") + "\n" + stdin, 15_000, signal);
     } finally {
@@ -184,8 +226,8 @@ export async function runCpp(source: string, stdin: string, action: "compile" | 
     const reason = preparationProblem(result, cleaned);
     if (reason) return { available: false as const, reason };
     if (signal?.aborted) return cancelled;
-    const phase = result.exitCode === 90 ? "compile" : action;
-    return { available: true as const, ...result, phase, timedOut: result.timedOut || result.exitCode === 124 };
+    return { available: true as const, ...result,
+      ...cppStatus(result.stderr, tag, action, result.timedOut) };
   } finally { busy = false; }
 }
 

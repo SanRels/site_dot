@@ -5,7 +5,7 @@ import { Readable } from "node:stream";
 import { body, endpoint, InputError, json } from "./http";
 import { mentorEnabled } from "./mentor-preference";
 
-type Model = "qwen3.5:9b" | "qwen3.5:4b";
+type Model = "qwen3.5:9b" | "qwen3.5:4b" | "gemma3:4b";
 type Path = "/api/version" | "/api/pull";
 type Transport = (
   path: Path,
@@ -189,9 +189,13 @@ export function setupHandlers({
     if (pinned() || !enabled())
       throw new InputError("Сначала включите локального наставника", 503);
     const { model, confirm } = await body(request, 1024);
-    if (model !== "qwen3.5:9b" && model !== "qwen3.5:4b")
+    if (
+      model !== "qwen3.5:9b" &&
+      model !== "qwen3.5:4b" &&
+      model !== "gemma3:4b"
+    )
       throw new InputError(
-        "Мастер устанавливает только одну из двух моделей Qwen3.5",
+        "Мастер устанавливает только Qwen3.5 9B, Qwen3.5 4B или Gemma 3 4B",
       );
     if (confirm !== true) throw new InputError("Подтвердите загрузку модели");
     if (busy) throw new InputError("Одна загрузка уже выполняется", 409);
@@ -211,7 +215,7 @@ export function setupHandlers({
       );
       if (qwenVersion(current) !== true)
         throw new InputError(
-          "Для Qwen3.5 нужна Ollama 0.17.5 или новее. Проверьте версию службы.",
+          "Мастеру нужна Ollama 0.17.5 или новее. Проверьте версию службы.",
           409,
         );
       response = await transport("/api/pull", signal, { model, stream: true });

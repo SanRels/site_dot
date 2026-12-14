@@ -179,3 +179,241 @@
   border-radius: 0.85rem;
   padding: 1rem;
 }
+
+.layout {
+  grid-template-columns: minmax(17rem, 0.8fr) minmax(0, 2fr);
+}
+.frame[data-inline="true"] .layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.frame[data-inline="true"] .connection {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  padding: 1.05rem;
+}
+.library,
+.threads,
+.threadList,
+.composer,
+.log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.8rem;
+  min-width: 0;
+}
+.library {
+  position: sticky;
+  top: 1rem;
+}
+.threads small,
+.threads p,
+.connection small,
+.disclosure p,
+.bubble time {
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.threads .chips {
+  gap: 0.35rem;
+}
+.threads .chips button,
+.connection .chips button {
+  font-size: 0.85rem;
+  padding: 0.38rem 0.72rem;
+  min-height: 2.45rem;
+  border-radius: 0.72rem;
+}
+.threadList {
+  gap: 0.35rem;
+  max-height: min(53dvh, 30rem);
+  overflow: auto;
+  padding: 0.35rem;
+  scrollbar-width: thin;
+}
+.threadList button {
+  display: grid;
+  gap: 0.25rem;
+  text-align: left;
+  border: 1px solid transparent;
+  padding: 0.75rem 0.84rem;
+  line-height: 1.5;
+  border-radius: 0.78rem;
+}
+.threadList button strong {
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+}
+.threadList button:hover {
+  background: var(--raised);
+}
+.threadList button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--tone) 38%, var(--line));
+  background: color-mix(in srgb, var(--tone) 11%, var(--surface));
+}
+.threadList button[aria-pressed="true"] strong,
+.connected,
+.disclosure summary {
+  color: var(--tone);
+}
+.connected,
+.find {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+}
+.find {
+  position: relative;
+}
+.find svg {
+  position: absolute;
+  left: 0.94rem;
+  color: var(--muted);
+}
+.find input {
+  padding-left: 2.45rem;
+  width: 100%;
+  min-width: 0;
+}
+.disclosure {
+  font-size: 0.92em;
+  min-width: 0;
+}
+.disclosure summary {
+  cursor: pointer;
+  font-weight: 730;
+}
+.disclosure > * + * {
+  margin-top: 0.7rem;
+}
+.logBox {
+  position: relative;
+  min-width: 0;
+}
+.log {
+  height: min(57dvh, 38rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0.85rem 0.65rem;
+  background: color-mix(in srgb, var(--raised) 38%, transparent);
+  border-radius: 1.2rem;
+}
+.bubble {
+  padding: 1rem 1.15rem;
+  min-width: 0;
+  max-width: min(100%, 75ch);
+  justify-self: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.68rem;
+  line-height: 1.68;
+  border: 1px solid var(--line);
+  border-radius: 1.15rem 1.15rem 1.15rem 0.3rem;
+  background: var(--surface);
+}
+.bubble strong {
+  font-weight: 770;
+}
+.bubble[data-role="user"] {
+  justify-self: end;
+  max-width: min(95%, 65ch);
+  border-radius: 1.15rem 1.15rem 0.3rem 1.15rem;
+  background: color-mix(in srgb, var(--tone) 11%, var(--surface));
+}
+.bubble[data-role="user"] strong {
+  color: var(--tone);
+}
+.bottom {
+  position: absolute;
+  right: 0.85rem;
+  bottom: 0.4rem;
+  background: var(--surface);
+  border-radius: 50%;
+}
+.code {
+  background: #0b1020;
+  color: #e4ebff;
+  border-radius: 0.95rem;
+  overflow: hidden;
+  font-size: 0.93rem;
+}
+.code > div {
+  border-bottom: 1px solid #29334c;
+  color: #b9c9ed;
+  font-size: 0.8rem;
+  font-weight: 680;
+  padding: 0.58rem 1rem;
+}
+.code button {
+  display: flex;
+  gap: 0.38rem;
+  align-items: center;
+  min-height: 1.8rem;
+}
+.code pre {
+  overflow: auto;
+  max-height: 24rem;
+  padding: 1.02rem;
+  white-space: pre;
+}
+.bubble .code pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  white-space: pre;
+}
+.composer {
+  background: color-mix(in srgb, var(--tone) 3%, var(--surface));
+  padding: 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 1.2rem;
+}
+.composer:focus-within {
+  border-color: color-mix(in srgb, var(--tone) 55%, var(--line));
+}
+.composer textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 5rem;
+  line-height: 1.56;
+}
+.composer > div > small {
+  flex: 1;
+  min-width: min(100%, 14rem);
+}
+.composer label {
+  font-size: 0.9em;
+}
+.attachment .preview {
+  max-height: 7rem;
+}
+@container (max-width:59rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library {
+    position: relative;
+    top: 0;
+  }
+  .threadList {
+    max-height: 14rem;
+  }
+}
+@container (max-width:34rem) {
+  .frame .composer,
+  .frame .bubble {
+    padding: 0.75rem;
+  }
+  .log {
+    padding: 0.5rem;
+  }
+  .bubble time {
+    font-size: 0.73rem;
+  }
+  .code pre {
+    padding: 0.7rem;
+  }
+}

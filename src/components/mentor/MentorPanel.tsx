@@ -6,7 +6,7 @@ import {
   BookOpen,
   Cpu,
   CodeXml,
-  History,
+  Sparkles,
   ShieldCheck,
   Terminal,
   Unplug,
@@ -16,18 +16,20 @@ import { manualWorks } from "@/content/manuals";
 import MentorSetup from "./MentorSetup";
 import type { SetupState } from "./setup-protocol";
 import { useSearchParams } from "next/navigation";
-import { Heading, lessons, MarkdownText } from "../studio/Learning";
+import { Heading, lessons } from "../studio/Learning";
 import { api, reason, useAcademy } from "../studio/Studio";
 
-type Entry = {
-  id: number;
-  role: "user" | "assistant";
-  content: string;
-  model: string;
-  status: "complete" | "error" | "interrupted" | "streaming";
-  createdAt: string;
-};
-type Page = { messages: Entry[]; more: boolean };
+import {
+  ChatLog,
+  Threads,
+  labels,
+  useConversation,
+  type Topic,
+  type Subject,
+  type Scope,
+  type Offer,
+  type Entry,
+} from "./Conversation";
 
 type ModelStatus = {
   available: boolean;
@@ -35,6 +37,15 @@ type ModelStatus = {
   reason?: "disabled" | "offline";
 };
 const presets = [
+  ["Объяснить тему", "Объясни тему по шагам и приведи короткий пример."],
+  [
+    "Объяснить проще",
+    "Перескажи проще: используй аналогию, а потом дай точное определение.",
+  ],
+  [
+    "Подробный разбор",
+    "Разбери моё решение по шагам и объясни, почему каждый шаг работает.",
+  ],
   [
     "Подсказка",
     "Помоги найти следующий шаг. Не показывай готовое решение, задай один наводящий вопрос.",
@@ -66,7 +77,7 @@ const guideCases = [
     action: "Разобрать указатели",
   },
   {
-    id: "web",
+    id: "frontend",
     label: "Фронтенд",
     icon: CodeXml,
     issue: "Кнопка не реагирует на клик",
@@ -77,21 +88,25 @@ const guideCases = [
     action: "Проверить события на сайте",
   },
   {
-    id: "ops",
+    id: "devops",
     label: "DevOps",
     icon: Terminal,
     issue: "Страница не открывается",
     check:
       "Раздели два случая. Код 404 означает, что сервер ответил, но ресурс не найден. При отказе в соединении ответа HTTP ещё нет. Сначала проверь адрес и порт.",
     question: "Что сравнить до и после остановки своего учебного сервера?",
-    href: "/manuals/devops/devops",
+    href: "/course/devops",
     action: "Открыть маршрут DevOps",
   },
 ] as const;
 
-function OfflineGuide() {
+function OfflineGuide({ subject }: { subject: Subject }) {
+  const options =
+    subject === "general"
+      ? guideCases
+      : guideCases.filter((c) => c.id === subject);
   const [choice, setChoice] = useState(0);
-  const topic = guideCases[choice];
+  const topic = options[choice];
   return (
     <section
       className={"panel stack " + css.guide}
@@ -103,7 +118,7 @@ function OfflineGuide() {
       </div>
       <h2 id="mentor-guide-title">С чего начать проверку</h2>
       <div className={css.chips} role="group" aria-label="Выбери тему разбора">
-        {guideCases.map(({ id, icon: Icon, label }, i) => (
+        {options.map(({ id, icon: Icon, label }, i) => (
           <button
             type="button"
             key={id}
@@ -127,48 +142,161 @@ function OfflineGuide() {
     </section>
   );
 }
-export default function MentorPanel() {
-  const { settings, ready, setPrefs } = useAcademy();
-  const query = useSearchParams();
+
+function material(scope: Scope): Topic | undefined {
+  const { trackId: track, lessonId } = scope;
+  if (track === "general" || !lessonId) return;
+  const work = manualWorks.find(
+    (item) => item.track === track && item.id === lessonId,
+  );
+  if (work)
+    return {
+      track,
+      lessonId,
+      title: work.title,
+      module: work.source.label + " · " + work.source.locator,
+      task: [work.task, ...work.criteria].join("\n"),
+      theory: [work.theory, work.example.code],
+    };
   const lesson = lessons.find(
-    (l) => l.lesson.id === query.get("lesson"),
+    (item) => item.track.id === track && item.lesson.id === lessonId,
   )?.lesson;
+  if (lesson)
+    return {
+      track,
+      lessonId,
+      title: lesson.title,
+      task: lesson.exercise.prompt,
+      theory: [lesson.body, lesson.example?.code ?? ""],
+    };
+}
+
+// Match only the current lesson. No index over notes, files or drafts.
+function excerpt(topic: Topic, question: string) {
+  const tokens = (value: string) =>
+    new Set(value.toLocaleLowerCase("ru").match(/[\p{L}\d_+#-]{3,}/gu));
+  const keys = tokens(question);
+  const pieces =
+    topic.theory
+      ?.flatMap((line) => line.split(/\n\s*\n/))
+      .filter(Boolean)
+      .map((line) => ({
+        line,
+        score: [...tokens(line)].filter((t) => keys.has(t)).length,
+      }))
+      .sort((a, b) => b.score - a.score)
+      .filter((piece, index) => index === 0 || piece.score > 0)
+      .slice(0, 2)
+      .map((p) => p.line.slice(0, 1200)) ?? [];
+  return [
+    labels[topic.track],
+    topic.module,
+    topic.title,
+    topic.task?.slice(0, 1000),
+    ...pieces,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+type PanelProps = {
+  topic?: Topic;
+  offer?: Offer;
+  onBusy?: (busy: boolean) => void;
+};
+export default function MentorPanel({ topic, offer, onBusy }: PanelProps) {
+  const query = useSearchParams();
   const work = manualWorks.find((item) => item.id === query.get("work"));
+  const found = lessons.find((item) => item.lesson.id === query.get("lesson"));
+  const target =
+    topic ??
+    (work
+      ? material({ trackId: work.track, lessonId: work.id })
+      : found
+        ? material({ trackId: found.track.id, lessonId: found.lesson.id })
+        : undefined);
+  return (
+    <Chat
+      key={target?.track + ":" + (target?.lessonId ?? "")}
+      topic={target}
+      inline={!!topic}
+      offer={offer}
+      onBusy={onBusy}
+    />
+  );
+}
+
+function Chat({
+  topic,
+  offer,
+  inline,
+  onBusy,
+}: PanelProps & { inline: boolean }) {
+  const { settings, ready, setPrefs } = useAcademy();
+  const fixed: Scope | undefined = topic
+    ? { trackId: topic.track, lessonId: topic.lessonId ?? "" }
+    : undefined;
+  const chat = useConversation(fixed);
+  const [subject, chooseTrack] = useState<Subject>("general");
+  const scope: Scope = fixed ?? {
+    trackId: chat.active?.trackId ?? subject,
+    lessonId: chat.active?.lessonId ?? "",
+  };
+  const content = topic ?? chat.active?.topic ?? material(scope);
   const [setup, setSetup] = useState<SetupState | null>(null);
   const [running, setRunning] = useState(false);
   const [models, list] = useState<string[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [connection, setConnection] = useState<ModelStatus["reason"]>();
   const [snippet, setSnippet] = useState("");
-  const [filter, setFilter] = useState("");
   const [message, ask] = useState("");
+  const [pending, setPending] = useState("");
   const [reply, setReply] = useState("");
   const [notice, info] = useState("");
   const [busy, wait] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [consent, attach] = useState("");
-  const sourceId = work?.id ?? lesson?.id ?? "";
-  const includeLesson = !!sourceId && consent === sourceId;
+  const [includeLesson, attach] = useState(false);
+  const [selected, pick] = useState("");
   const mode = settings.mentorMode === "deep" ? "deep" : "quick";
   const level =
     settings.mentorLevel === "intermediate" ? "intermediate" : "beginner";
-  const [previous, select] = useState<Entry | null>(null);
-  const [history, show] = useState<Page | null>(null);
-  const [historyError, warn] = useState("");
-  const [loading, reading] = useState(false);
-  const controller = useRef<AbortController | null>(null);
-  const model =
-    models?.find((m) => m === settings.mentorModel) ?? models?.[0] ?? "";
+  const chosen = [
+    selected,
+    chat.active?.model,
+    settings.mentorModel,
+    "qwen3.5:9b",
+    "qwen3.5:4b",
+  ].find(
+    (name): name is string =>
+      typeof name === "string" && !!models?.includes(name),
+  );
+  const model = chosen ?? models?.[0] ?? "";
+  const contextWindow = [3072, 4096, 6144].includes(
+    Number(settings.mentorWindow),
+  )
+    ? Number(settings.mentorWindow)
+    : undefined;
   const remember = settings.mentorHistory !== false;
+  const locked = !ready || checking || saving || busy || running;
+  const controller = useRef<AbortController | null>(null);
+  const compose = useRef<HTMLTextAreaElement>(null);
+  const consumed = useRef<Offer | undefined>(undefined);
+  const preview = [
+    snippet.trim() ? "Выделенный фрагмент:\n" + snippet : "",
+    includeLesson && content ? excerpt(content, message + " " + snippet) : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 8000);
 
   async function connect(check = false): Promise<string[]> {
     setChecking(true);
     try {
-      const state = await api<SetupState>(
-        "mentor/setup" + (check ? "?check=1" : ""),
-      );
+      const [state, status] = await Promise.all([
+        api<SetupState>("mentor/setup" + (check ? "?check=1" : "")),
+        api<ModelStatus>("mentor"),
+      ]);
       setSetup(state);
-      const status = await api<ModelStatus>("mentor");
       setConnection(status.reason);
       list(status.models);
       info("");
@@ -183,35 +311,29 @@ export default function MentorPanel() {
       setChecking(false);
     }
   }
-  async function refresh(before?: number) {
-    reading(true);
-    try {
-      const page = await api<Page>(
-        "mentor-history" + (before ? "?before=" + before : ""),
-      );
-      show((old) =>
-        before && old
-          ? { messages: [...page.messages, ...old.messages], more: page.more }
-          : page,
-      );
-      warn("");
-    } catch (e) {
-      warn(reason(e));
-    } finally {
-      reading(false);
-    }
-  }
   useEffect(() => {
-    const timer = setTimeout(() => {
-      void connect();
-      void refresh();
-    }, 0);
+    const timer = setTimeout(() => void connect(), 0);
     return () => {
       clearTimeout(timer);
       controller.current?.abort();
     };
   }, []);
-  async function change(values: Record<string, string | boolean>) {
+  useEffect(() => {
+    onBusy?.(busy || running);
+  }, [busy, running, onBusy]);
+  useEffect(() => {
+    if (!offer || offer === consumed.current || chat.loading || busy) return;
+    const timer = setTimeout(() => {
+      consumed.current = offer;
+      setSnippet(offer.snippet.slice(0, 3000));
+      ask(offer.prompt);
+      attach(!!topic?.lessonId);
+      info("Фрагмент добавлен. Проверь вложение и нажми «Спросить».");
+      requestAnimationFrame(() => compose.current?.focus());
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [offer, topic?.lessonId, chat.loading, busy]);
+  async function change(values: Record<string, string | boolean | number>) {
     setSaving(true);
     const ok = await setPrefs(values);
     info(
@@ -224,65 +346,33 @@ export default function MentorPanel() {
   }
   async function enable(value: boolean) {
     if (await change({ localMentorEnabled: value })) await connect();
-    else {
-      // Revert optimistic preferences: a failed opt-in must not be retried by an unrelated setting.
-      await setPrefs({ localMentorEnabled: setup?.enabled === true });
-    }
+    else await setPrefs({ localMentorEnabled: setup?.enabled === true });
   }
-  async function clear() {
-    if (
-      !window.confirm(
-        "Удалить все сообщения наставника из локальной базы? В ранее созданных резервных копиях они останутся.",
-      )
-    )
-      return;
-    reading(true);
-    try {
-      await api("mentor-history", { confirm: true }, "DELETE");
-      show({ messages: [], more: false });
-      warn("");
-      select(null);
-      setReply("");
-      info("История очищена.");
-    } catch (e) {
-      warn(reason(e));
-    } finally {
-      reading(false);
-    }
+  async function selectModel(name: string) {
+    const ok = await change({ mentorModel: name });
+    if (!ok) return false;
+    pick(name);
+    if (remember && chat.active && !chat.old)
+      return chat.change("model", name, scope, "");
+    return true;
   }
-  const context = [
-    snippet.trim() ? "Фрагмент кода или вывод: " + snippet : "",
-    previous ? "Предыдущее сообщение: " + previous.content.slice(0, 3000) : "",
-    includeLesson && work
-      ? [
-          work.title,
-          work.source.label,
-          work.source.locator,
-          work.task,
-          ...work.criteria,
-          work.theory,
-          work.example.code,
-        ].join("\n")
-      : lesson && includeLesson
-        ? [lesson.title, lesson.body, lesson.example?.code].join("\n")
-        : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n")
-    .slice(0, 8000);
-  const hits = history?.messages.filter((entry) =>
-    entry.content
-      .toLocaleLowerCase("ru-RU")
-      .includes(filter.trim().toLocaleLowerCase("ru-RU")),
-  );
-  async function send() {
+  function clear() {
+    ask("");
+    setSnippet("");
+    attach(false);
+    setPending("");
+    setReply("");
+    info("");
+    pick("");
+  }
+  async function send(text: string, retry = false) {
     if (
-      running ||
-      checking ||
+      locked ||
       controller.current ||
-      !ready ||
       !model ||
-      !message.trim()
+      !text.trim() ||
+      chat.loading ||
+      chat.old
     )
       return;
     const abort = new AbortController();
@@ -290,80 +380,180 @@ export default function MentorPanel() {
     wait(true);
     setReply("");
     info("");
-    let received = false;
+    setPending(text);
+    let answer = "",
+      saved: string | null = null;
+    let status: Entry["status"] = "complete";
     try {
       const res = await fetch("/api/mentor", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          message,
+          message: text,
           model,
-          context,
+          context: retry ? "" : preview,
           remember,
           mode,
           level,
+          ...scope,
+          sessionId: chat.active?.id,
+          window: contextWindow,
+          retry,
+          transient: !remember
+            ? chat.messages.messages
+                .flatMap((m, i, entries) => {
+                  const before = entries[i - 1];
+                  return m.id < 0 &&
+                    m.role === "assistant" &&
+                    m.status === "complete" &&
+                    before?.id < 0 &&
+                    before.role === "user" &&
+                    before.status === "complete"
+                    ? [before, m]
+                    : [];
+                })
+                .slice(-8)
+                .map((m) => ({
+                  role: m.role,
+                  content: m.content.slice(0, 1400),
+                }))
+            : undefined,
         }),
         signal: abort.signal,
+        cache: "no-store",
       });
+      saved = res.headers.get("x-mentor-session");
       if (!res.ok || !res.body)
         throw Error((await res.json()).error || "Модель не ответила.");
       const stream = res.body.pipeThrough(new TextDecoderStream()).getReader();
-      let text = "";
-      while (true) {
+      for (;;) {
         const { value, done } = await stream.read();
         if (done) break;
-        text += value;
-        received = true;
-        setReply(text);
+        answer += value;
+        setReply(answer);
       }
-      if (!text.trim()) throw Error("Модель вернула пустой ответ.");
-      ask("");
-      setSnippet("");
-      attach("");
-      select(null);
+      abort.signal.throwIfAborted();
+      if (!answer.trim()) throw Error("Модель вернула пустой ответ.");
+      if (!retry) {
+        ask("");
+        setSnippet("");
+        attach(false);
+      }
       info(
-        res.headers.get("x-mentor-saved") === "1"
-          ? "Ответ сохранён на устройстве."
-          : "Запрос не сохранён в истории.",
+        (saved ? "Сохранено на устройстве." : "Запрос не сохранён в истории.") +
+          (res.headers.get("x-mentor-context-cut") === "1"
+            ? " Вложение сокращено: увеличь размер контекста или выдели меньше."
+            : ""),
       );
     } catch (e) {
+      status = abort.signal.aborted ? "interrupted" : "error";
       info(
         abort.signal.aborted
           ? "Ответ остановлен."
-          : received
+          : answer
             ? "Ответ прерван. Показан только полученный фрагмент."
             : reason(e),
       );
     } finally {
-      if (remember) await refresh();
-      wait(false);
+      try {
+        if (saved) {
+          await chat.refresh(saved);
+          await chat.reload(chat.filter);
+        } else if (answer || status === "interrupted") {
+          const stamp = new Date().toISOString();
+          chat.display((prev) => ({
+            ...prev,
+            messages: [
+              ...prev.messages,
+              {
+                role: "user",
+                status: "complete",
+                content: text,
+                createdAt: stamp,
+                id: -prev.messages.length - 10,
+                model,
+              },
+              {
+                role: "assistant",
+                status,
+                content: answer,
+                createdAt: stamp,
+                id: -prev.messages.length - 11,
+                model,
+              },
+            ],
+          }));
+        } else if (remember) {
+          await chat.reload(chat.filter);
+          if (chat.active) await chat.refresh(chat.active.id);
+        }
+      } catch (e) {
+        chat.warn(reason(e));
+      }
+      setReply("");
+      setPending("");
       controller.current = null;
+      wait(false);
     }
   }
+  const log = (
+    <ChatLog
+      chat={chat}
+      busy={busy}
+      pending={pending}
+      reply={reply}
+      retry={(text) => void send(text, true)}
+      locked={locked || !model || chat.loading || !!message.trim()}
+    />
+  );
+  const threads = (
+    <Threads
+      chat={chat}
+      scope={scope}
+      model={model}
+      locked={locked}
+      remember={remember}
+      clear={clear}
+      onTrack={fixed ? undefined : chooseTrack}
+      inline={inline}
+    />
+  );
   return (
-    <div className={css.frame}>
-      <Heading title="Локальный наставник">
-        Ответы Ollama не заменяют проверку кода. Личные заметки не передаются
-        модели.
-      </Heading>
+    <div className={css.frame} data-inline={inline}>
+      {!inline && (
+        <Heading title="Локальный наставник">
+          Один разговор на каждую тему. Отвечает модель на твоём компьютере, а
+          не облачная служба. Проверяй выводы на практике.
+        </Heading>
+      )}
       <div className={css.layout}>
+        {!inline && <aside className={"panel " + css.library}>{threads}</aside>}
         <section
           className={"panel stack " + css.connection}
           aria-label="Подключение и диалог"
         >
           <div className={css.eyebrow}>
-            <ShieldCheck aria-hidden size={19} />
-            На этом компьютере
+            <Sparkles size={18} aria-hidden />
+            {labels[scope.trackId]}
+            {content && " / " + content.title}
           </div>
-          <label className={"row " + css.toggle}>
-            <input
-              type="checkbox"
-              checked={remember}
-              disabled={!ready || saving || busy || running}
-              onChange={(e) => void change({ mentorHistory: e.target.checked })}
-            />
-            Сохранять новые вопросы и ответы на этом устройстве
-          </label>
+          {inline && (
+            <details className={css.disclosure}>
+              <summary>Разговоры по теме</summary>
+              {threads}
+            </details>
+          )}
+          <h2>
+            {chat.old
+              ? "Архив до разделения чатов"
+              : (chat.active?.title ?? "С чего начнём?")}
+          </h2>
+          {chat.old && (
+            <p>
+              История без привязки к темам доступна только для чтения. Её
+              сообщения не передаются модели.
+            </p>
+          )}
           <MentorSetup
             setup={setup}
             models={models ?? []}
@@ -373,363 +563,307 @@ export default function MentorPanel() {
             setRunning={setRunning}
             probe={connect}
             enable={enable}
-            choose={(value) => change({ mentorModel: value })}
+            choose={selectModel}
           />
           {models === null ? (
-            <p>Проверяем подключение…</p>
+            <p role="status">Проверяем подключение…</p>
           ) : !models.length ? (
             <>
               <div className={css.offline}>
                 <span className={css.sign}>
                   <Unplug aria-hidden size={24} />
                 </span>
-                <h2>Нет доступной модели</h2>
+                <div>
+                  <h3>
+                    {connection === "disabled"
+                      ? "Наставник выключен"
+                      : connection === "offline"
+                        ? "Нет связи с Ollama"
+                        : "Пока нет установленных моделей"}
+                  </h3>
+                  <small>
+                    {connection === "disabled"
+                      ? "Список моделей не запрашивался"
+                      : connection === "offline"
+                        ? "Список моделей недоступен"
+                        : "Нет доступной модели"}
+                  </small>
+                </div>
               </div>
               <p role="status">
                 {connection === "disabled"
-                  ? "Доступ к Ollama выключен в академии."
+                  ? "Разреши подключение к локальной службе в мастере выше."
                   : connection === "offline"
-                    ? "Нет связи с локальной службой Ollama. Проверь, что она работает на 127.0.0.1:11434."
-                    : "Ollama подключена, но не нашлось установленных локальных моделей."}{" "}
-                Уроки, задачи и сохранённая история доступны и без неё.
+                    ? "Проверь, что служба работает на 127.0.0.1:11434."
+                    : "Служба отвечает. Выбери модель в настройке Ollama и подтверди загрузку."}{" "}
+                Уроки и история остаются доступны.
               </p>
               <button
                 type="button"
-                className="btn primary"
-                disabled={checking || running || saving}
+                className="btn"
+                disabled={locked}
                 onClick={() => void connect()}
               >
                 {checking ? "Проверяем подключение…" : "Проверить подключение"}
               </button>
+              {log}
             </>
           ) : (
             <>
               <div className="row">
-                <strong>Ollama подключена</strong>
+                <strong className={css.connected}>
+                  <ShieldCheck aria-hidden size={17} />
+                  Ollama подключена
+                </strong>
                 <button
-                  className="btn"
-                  disabled={busy || saving || checking || running}
+                  className="textlink"
+                  disabled={locked}
                   onClick={() => void connect()}
                 >
                   Проверить подключение
                 </button>
+              </div>
+              <div
+                className={css.chips}
+                role="group"
+                aria-label="Локальные модели"
+              >
                 {models.map((m) => (
                   <button
+                    type="button"
                     key={m}
-                    className="btn"
-                    disabled={!ready || busy || saving || running || checking}
+                    disabled={locked}
                     aria-pressed={model === m}
-                    onClick={() => void change({ mentorModel: m })}
+                    onClick={() => void selectModel(m)}
                   >
                     {m}
                   </button>
                 ))}
               </div>
               <div className={css.options}>
-                <div>
-                  <strong>Как объяснять</strong>
-                  <div
-                    className={css.chips}
-                    role="group"
-                    aria-label="Уровень знаний"
-                  >
-                    {(
+                {(
+                  [
+                    [
+                      "Уровень знаний",
+                      "mentorLevel",
+                      level,
                       [
                         ["beginner", "С нуля"],
                         ["intermediate", "Есть опыт"],
-                      ] as const
-                    ).map(([v, label]) => (
-                      <button
-                        key={v}
-                        type="button"
-                        disabled={busy || running || saving || !ready}
-                        aria-pressed={level === v}
-                        onClick={() => void change({ mentorLevel: v })}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <strong>Режим ответа</strong>
-                  <div
-                    className={css.chips}
-                    role="group"
-                    aria-label="Режим ответа"
-                  >
-                    {(
+                      ],
+                    ],
+                    [
+                      "Режим ответа",
+                      "mentorMode",
+                      mode,
                       [
                         ["quick", "Быстрый"],
                         ["deep", "Углублённый"],
-                      ] as const
-                    ).map(([v, label]) => (
+                      ],
+                    ],
+                  ] as const
+                ).map(([label, key, value, items]) => (
+                  <div
+                    className={css.chips}
+                    role="group"
+                    key={key}
+                    aria-label={label}
+                  >
+                    {items.map(([id, text]) => (
                       <button
-                        key={v}
+                        key={id}
                         type="button"
-                        disabled={busy || running || saving || !ready}
-                        aria-pressed={mode === v}
-                        onClick={() => void change({ mentorMode: v })}
+                        disabled={locked}
+                        aria-pressed={id === value}
+                        onClick={() => void change({ [key]: id })}
+                      >
+                        {text}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <details className={css.disclosure}>
+                <summary>Память модели · {contextWindow ?? "авто"}</summary>
+                <p>
+                  Размер контекста ограничивает объём истории и вложений в одном
+                  запросе. Числа обозначают токены, то есть части слов. Большое
+                  окно расходует больше памяти. На диске история остаётся целой.
+                </p>
+                <div
+                  className={css.chips}
+                  role="group"
+                  aria-label="Размер контекста"
+                >
+                  {[0, 3072, 4096, 6144].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      aria-pressed={n === (contextWindow ?? 0)}
+                      disabled={locked}
+                      onClick={() => void change({ mentorWindow: n })}
+                    >
+                      {n || "Авто"}
+                    </button>
+                  ))}
+                </div>
+                <p>
+                  {mode === "quick"
+                    ? "В быстром режиме Qwen3.5 отвечает без длительного рассуждения. Другие модели используют свои настройки."
+                    : "Подробный разбор может занять больше времени и памяти."}
+                </p>
+              </details>
+              {log}
+            </>
+          )}
+          {!chat.old && (
+            <>
+              <div className={css.composer}>
+                {content?.lessonId && (
+                  <label className="row">
+                    <input
+                      type="checkbox"
+                      checked={includeLesson}
+                      disabled={busy}
+                      onChange={(e) => attach(e.target.checked)}
+                    />
+                    Приложить условие работы и фрагменты урока «{content.title}
+                    ». Черновики не читаются.
+                  </label>
+                )}
+                <details className={css.disclosure}>
+                  <summary>Как помочь?</summary>
+                  <div
+                    className={css.chips}
+                    role="group"
+                    aria-label="Шаблоны вопросов"
+                  >
+                    {presets.map(([label, question]) => (
+                      <button
+                        type="button"
+                        key={label}
+                        disabled={busy || !!message.trim()}
+                        onClick={() => {
+                          ask(question);
+                          compose.current?.focus();
+                        }}
                       >
                         {label}
                       </button>
                     ))}
                   </div>
-                </div>
-              </div>
-              <p>
-                {mode === "quick"
-                  ? "Короткий ответ без долгого рассуждения, если модель это поддерживает."
-                  : "На подробный разбор может понадобиться больше времени и памяти."}
-              </p>
-              {(work || lesson) && (
-                <label className="row">
-                  <input
-                    type="checkbox"
-                    checked={includeLesson}
-                    disabled={busy}
-                    onChange={(e) => attach(e.target.checked ? sourceId : "")}
-                  />
-                  Приложить{" "}
-                  {work
-                    ? "условие работы, критерии, теорию и пример"
-                    : "материал и пример урока"}{" "}
-                  «{work?.title ?? lesson?.title}». Черновик не прикладывается.
-                </label>
-              )}
-              {context && (
-                <details>
+                </details>
+                <details className={css.disclosure}>
                   <summary>
-                    Посмотреть, что получит модель помимо вопроса
+                    {snippet
+                      ? "Фрагмент приложен · " + snippet.length + " знаков"
+                      : "Приложить код или текст ошибки"}
                   </summary>
                   <p>
-                    До 8 000 символов. Сначала идёт твой фрагмент, затем
-                    выбранный ответ и материал. Лишний текст не передаётся.
+                    Убери ключи и личные данные. Вложение не хранится отдельно,
+                    но модель может процитировать его в ответе.
                   </p>
-                  <pre className={css.preview}>{context}</pre>
-                </details>
-              )}
-              {previous && (
-                <div className="row">
-                  <p>
-                    К вопросу приложено сообщение из истории (до 3000 знаков):{" "}
-                    {previous.content.slice(0, 80)}
-                    {previous.content.length > 80 ? "…" : ""}
-                  </p>
-                  <button
-                    className="btn"
+                  <textarea
+                    aria-label="Код или ошибка"
+                    rows={5}
+                    className="field"
                     disabled={busy}
-                    onClick={() => select(null)}
-                  >
-                    Убрать
-                  </button>
-                </div>
-              )}
-              <div className="row" aria-label="Шаблоны вопросов">
-                {presets.map(([label, question]) => (
-                  <button
-                    type="button"
-                    className="btn"
-                    key={label}
-                    disabled={busy || !!message.trim()}
-                    onClick={() => {
-                      ask(question);
-                      document.getElementById("mentor-question")?.focus();
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <label>
-                Вопрос или фрагмент кода
+                    maxLength={3000}
+                    value={snippet}
+                    onChange={(e) => setSnippet(e.target.value)}
+                  />
+                </details>
+                {!!snippet && (
+                  <div className={css.attachment}>
+                    <pre className={css.preview}>{snippet}</pre>
+                    <button
+                      type="button"
+                      className="textlink"
+                      disabled={busy}
+                      onClick={() => setSnippet("")}
+                    >
+                      Убрать фрагмент
+                    </button>
+                  </div>
+                )}
+                {preview && (
+                  <details className={css.disclosure}>
+                    <summary>Проверить вложение перед отправкой</summary>
+                    <pre className={css.preview}>{preview}</pre>
+                  </details>
+                )}
                 <textarea
+                  ref={compose}
+                  aria-label="Вопрос или фрагмент кода"
                   id="mentor-question"
-                  rows={6}
+                  rows={3}
                   className="field"
                   disabled={busy}
                   maxLength={3000}
+                  placeholder="Задай вопрос…  Ctrl + Enter — отправить"
                   value={message}
                   onChange={(e) => ask(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                      e.preventDefault();
+                      void send(message);
+                    }
+                  }}
                 />
-              </label>
-              <details>
-                <summary style={{ cursor: "pointer" }}>
-                  Приложить код или текст ошибки{" "}
-                  {snippet ? "(" + snippet.length + " знаков)" : ""}
-                </summary>
-                <p>
-                  Вставь только нужные строки без ключей и личных данных.
-                  Редактор не читается автоматически. Вложение не сохраняется
-                  отдельно, но модель может процитировать его в ответе.
-                </p>
-                <textarea
-                  aria-label="Код или ошибка"
-                  rows={5}
-                  className="field"
-                  disabled={busy}
-                  maxLength={3000}
-                  value={snippet}
-                  onChange={(e) => setSnippet(e.target.value)}
-                />
-                {!!snippet && (
-                  <button
-                    className="btn"
-                    onClick={() => setSnippet("")}
-                    disabled={busy}
-                  >
-                    Убрать код
-                  </button>
-                )}
-              </details>
-              {context && (
-                <details>
-                  <summary style={{ cursor: "pointer" }}>
-                    Что получит модель помимо вопроса ({context.length} из 8000
-                    знаков)
-                  </summary>
-                  <pre
-                    style={{
-                      whiteSpace: "pre-wrap",
-                      overflowWrap: "anywhere",
-                      maxHeight: "16rem",
-                      overflowY: "auto",
-                    }}
-                  >
-                    {context}
-                  </pre>
-                </details>
-              )}
-              {busy ? (
-                <button
-                  className="btn"
-                  onClick={() => controller.current?.abort()}
-                >
-                  Остановить
-                </button>
-              ) : (
-                <button
-                  className="btn primary"
-                  disabled={
-                    !message.trim() ||
-                    saving ||
-                    loading ||
-                    !ready ||
-                    running ||
-                    checking
-                  }
-                  onClick={send}
-                >
-                  Спросить
-                </button>
-              )}
+                <div className="row spread">
+                  <small>
+                    Передаются вопрос, выбранное вложение и недавние реплики
+                    этого чата.
+                  </small>
+                  {busy ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => controller.current?.abort()}
+                    >
+                      Остановить
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn primary"
+                      disabled={
+                        !message.trim() || locked || chat.loading || !model
+                      }
+                      onClick={() => void send(message)}
+                    >
+                      Спросить
+                    </button>
+                  )}
+                </div>
+              </div>
+              <p role="status">
+                {busy
+                  ? reply
+                    ? "Наставник отвечает…"
+                    : "Ждём первый фрагмент. При первом запуске Ollama загружает модель в память…"
+                  : notice}
+              </p>
             </>
           )}
-          <p role="status">{busy ? "Наставник отвечает…" : notice}</p>
-          {reply && <MarkdownText value={reply} />}
-        </section>
-        {models?.length === 0 && <OfflineGuide />}
-        <section
-          className={"panel stack " + css.history}
-          aria-busy={loading}
-          data-wide={models?.length === 0}
-        >
-          <div className="row">
-            <History aria-hidden size={22} />
-            <h2>История на устройстве</h2>
-            {!!history?.messages.length && (
-              <button
-                className="btn"
-                disabled={busy || loading}
-                onClick={clear}
-              >
-                Очистить историю
-              </button>
-            )}
-          </div>
-          {historyError && (
-            <div role="alert">
-              {historyError}{" "}
-              <button
-                className="btn"
-                disabled={loading || busy}
-                onClick={() => void refresh()}
-              >
-                Повторить
-              </button>
-            </div>
+          <label className={"row " + css.toggle}>
+            <input
+              type="checkbox"
+              checked={remember}
+              disabled={locked || chat.loading}
+              onChange={(e) => void change({ mentorHistory: e.target.checked })}
+            />
+            Сохранять новые вопросы и ответы на этом устройстве
+          </label>
+          {!remember && (
+            <small>
+              Новые сообщения исчезнут при выходе из разговора. Выбери «Новый
+              чат» для беседы без старых реплик.
+            </small>
           )}
-          {loading && <p>Загружаем историю…</p>}
-          {history && !history.messages.length && (
-            <p>
-              {remember
-                ? "Сохранённых сообщений пока нет. После первого диалога здесь можно будет найти ответ или приложить его к новому вопросу."
-                : "Сохранённых сообщений пока нет. Сохранение новых вопросов отключено."}
-            </p>
+          {models?.length === 0 && !chat.old && (
+            <OfflineGuide key={scope.trackId} subject={scope.trackId} />
           )}
-          {history?.more && (
-            <button
-              className="btn"
-              disabled={busy || loading}
-              onClick={() => void refresh(history.messages[0]?.id)}
-            >
-              Показать более ранние сообщения
-            </button>
-          )}
-          {!!history?.messages.length && (
-            <label>
-              Поиск в загруженной истории
-              <input
-                type="search"
-                className="field"
-                value={filter}
-                maxLength={200}
-                onChange={(e) => setFilter(e.target.value)}
-              />
-            </label>
-          )}
-          {!!history?.messages.length && !hits?.length && (
-            <p>В загруженных сообщениях совпадений нет.</p>
-          )}
-          {hits?.map((entry) => (
-            <article key={entry.id} className="stack">
-              <div className="row">
-                <strong>{entry.role === "user" ? "Ты" : entry.model}</strong>
-                <time dateTime={entry.createdAt}>
-                  {new Date(entry.createdAt).toLocaleString("ru-RU")}
-                </time>
-              </div>
-              {entry.content &&
-                (entry.role === "assistant" ? (
-                  <MarkdownText value={entry.content} />
-                ) : (
-                  <p
-                    style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
-                  >
-                    {entry.content}
-                  </p>
-                ))}
-              {entry.status !== "complete" && (
-                <p>
-                  {entry.status === "error"
-                    ? "Не удалось получить полный ответ."
-                    : "Ответ не завершён."}
-                </p>
-              )}
-              {model && entry.content && (
-                <button
-                  className="btn"
-                  disabled={busy || loading}
-                  onClick={() => {
-                    select(entry);
-                    document.getElementById("mentor-question")?.focus();
-                  }}
-                >
-                  Приложить к вопросу
-                </button>
-              )}
-            </article>
-          ))}
         </section>
       </div>
     </div>

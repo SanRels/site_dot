@@ -21,6 +21,8 @@ async function fixture(page: Page) {
         json: post ? { ok: true } : { settings, completed: [], attempts: [] },
       });
     }
+    if (path === "/api/mentor/sessions" && !post)
+      return route.fulfill({ json: { sessions: [], more: false } });
     if (path === "/api/mentor-history")
       return route.fulfill({ json: { messages: [], more: false } });
     if (path === "/api/mentor/setup") {
@@ -99,7 +101,10 @@ test("Мастер: выбор не загружает модель, согла�
   ).toHaveAttribute("aria-pressed", "true");
   await page.getByText("Настроить Ollama", { exact: true }).click();
   await page.getByRole("button", { name: "Выключить наставника" }).click();
-  await expect(page.getByText("Нет доступной модели")).toBeVisible();
+  await expect(
+    page.getByText("Наставник выключен", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Список моделей не запрашивался")).toBeVisible();
   expect(pulls).toHaveLength(1);
 });
 test("Контекст по согласию: без черновика работы, обычная установленная модель, настройка режима", async ({

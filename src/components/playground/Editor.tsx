@@ -120,6 +120,48 @@ export default function Editor({ value, language, onChange }: Props) {
           ariaLabel: "Редактор кода",
         });
         const active = instance.current;
+        // The enclosing lesson offers actions on the highlighted lines.
+        // No API call, clipboard access, project read or rewrite is involved.
+        function suggest() {
+          const range = active.getSelection(),
+            source = active.getModel();
+          if (!range || !source || range.isEmpty()) return;
+          const start = source.getOffsetAt(range.getStartPosition());
+          const end = source.getPositionAt(
+            Math.min(start + 3000, source.getOffsetAt(range.getEndPosition())),
+          );
+          const selected = source.getValueInRange(
+            range.setEndPosition(end.lineNumber, end.column),
+          );
+          box.current?.dispatchEvent(
+            new CustomEvent("mentor-selection", {
+              bubbles: true,
+              detail: selected,
+            }),
+          );
+        }
+        active.onMouseUp(suggest);
+        active.onDidChangeCursorSelection(({ selection }) => {
+          if (selection.isEmpty()) {
+            box.current?.dispatchEvent(
+              new CustomEvent("mentor-selection", {
+                bubbles: true,
+                detail: "",
+              }),
+            );
+          }
+        });
+        active.onKeyUp((e) => {
+          if (e.shiftKey || e.ctrlKey || e.metaKey) suggest();
+        });
+        active.addAction({
+          id: "academy.explain-selection",
+          label: "Объяснить выделенный код",
+          run: suggest,
+          precondition: "editorHasSelection",
+          contextMenuGroupId: "navigation",
+          contextMenuOrder: 1,
+        });
         swap.current = (lang, text) => {
           switching = true;
           try {

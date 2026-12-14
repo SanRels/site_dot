@@ -30,6 +30,7 @@ import { useAcademy } from "../studio/Studio";
 import { useDraft, SaveStatus } from "../studio/Draft";
 import { useJournal, Roadmap, Environment, Knowledge } from "./Journal";
 import { CourseMap } from "./CourseMap";
+import { workTag } from "./course-map";
 import { Preparation } from "./Preparation";
 import { StudyBridge } from "./StudyBridge";
 import { WebBridge } from "./WebBridge";
@@ -117,6 +118,55 @@ function LinuxExtras() {
         <ArrowRight size={17} aria-hidden />
       </Link>
     </section>
+  );
+}
+
+function SubjectPath({ subject }: { subject: Subject }) {
+  const list = worksOf(subject);
+  const own = subject.track === "devops";
+  const Icon = icons[subject.track];
+  return (
+    <article className={css.path} aria-labelledby={"subject-" + subject.id}>
+      <Link href={subjectHref(subject)} className={css.destination}>
+        <div className="row">
+          <Icon size={24} aria-hidden />
+          <span className="kicker">
+            {list.length
+              ? (own ? "Занятий: " : "Работ: ") + list.length
+              : "Нет подтверждённых работ"}
+          </span>
+        </div>
+        <h3 id={"subject-" + subject.id}>{subject.title}</h3>
+        <p>{subject.intro}</p>
+        <strong className="row">
+          {own ? "К дорожной карте" : "Открыть карту курса"}{" "}
+          <ArrowRight size={18} aria-hidden />
+        </strong>
+      </Link>
+      {list.length > 0 && (
+        <div className={css.starts}>
+          <h4>С чего начнём</h4>
+          <ol>
+            {list.slice(0, 3).map((w) => (
+              <li key={w.id}>
+                {own ? (
+                  <div>
+                    <strong>{w.title}</strong>
+                    <p>{w.independent?.goal}</p>
+                  </div>
+                ) : (
+                  <Link href={workHref(w)} prefetch={false}>
+                    <span>{workTag(w)}</span>
+                    <strong>{w.title}</strong>
+                    <ChevronRight className="push" size={17} aria-hidden />
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -244,23 +294,13 @@ export function Manuals({
               })}
             </div>
           ) : !subject ? (
-            <section className="panel stack">
-              <h2>{track === "devops" ? "Личный маршрут" : "Дисциплины"}</h2>
-              <div>
+            <section className="stack" aria-labelledby="study-paths">
+              <h2 id="study-paths">
+                {track === "devops" ? "Личный маршрут" : "Дисциплины"}
+              </h2>
+              <div className={css.routes}>
                 {selection.map((s) => (
-                  <Link href={subjectHref(s)} key={s.id} className="unit">
-                    <div>
-                      <strong>{s.title}</strong>
-                      <p>{s.intro}</p>
-                      <small>
-                        {worksOf(s).length
-                          ? (s.track === "devops" ? "Занятий: " : "Работ: ") +
-                            worksOf(s).length
-                          : "Нет подтверждённых работ"}
-                      </small>
-                    </div>
-                    <ChevronRight className="push" size={20} aria-hidden />
-                  </Link>
+                  <SubjectPath key={s.id} subject={s} />
                 ))}
               </div>
             </section>

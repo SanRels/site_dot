@@ -131,6 +131,44 @@ export const forms = {
       "Атрибут multiple работает не только с выбором файлов. Проверь его вместе с type=email.",
     ],
   ),
+  "opt-in-reset": task(
+    "Обязательное подтверждение и добровольная подписка",
+    "web-a11y-behavior",
+    `<form>
+  <label for="rules">Я прочитал правила</label>
+  <input id="rules" type="checkbox" name="rules" checked>
+  <label for="news">Хочу получать новости</label>
+  <input id="news" type="checkbox" name="news" required>
+</form>`,
+    [
+      "Оставь два флажка с раздельными текстовыми подписями. Ни один не выбран при открытии или после сброса. Без подтверждения правил форма не должна проходить проверку. Подписка на новости добровольная.",
+      "Для подтверждения правил передавай rules=yes, для подписки — news=weekly. Выбери только новости: в FormData попадёт news=weekly, но форма должна остаться невалидной.",
+    ],
+    [
+      "Проверь, какой флажок действительно обязателен. Значение checked=false всё равно означает исходный выбор.",
+      "Задай каждому полю собственный value вместо стандартного on. Неотмеченные флажки не входят в FormData, даже если у них есть value.",
+    ],
+  ),
+  "select-languages": task(
+    "Языки документации в одном списке",
+    "web-query-contract",
+    `<form>
+  <label for="lang">Языки документации</label>
+  <select id="lang" name="lang">
+    <option>Русский</option>
+    <option>Английский</option>
+    <option>Немецкий</option>
+  </select>
+</form>`,
+    [
+      "Настрой обязательный список с множественным выбором. Языки должны передаваться как ru, en, de в порядке разметки. По умолчанию и после сброса выбраны только русский и немецкий.",
+      "Сними все отметки: браузер должен отклонить пустой выбор. Выбери английский, потом русский: FormData должен содержать две записи lang — сначала ru, затем en.",
+    ],
+    [
+      "В этом списке каждый вариант может быть выбран независимо. Применяй multiple и required к самому select.",
+      "Видимое имя и отправляемый код различаются. Укажи value у каждого option и selected у двух вариантов по умолчанию.",
+    ],
+  ),
 };
 export type FormId = keyof typeof forms;
 export const formIds = Object.keys(forms) as FormId[];
@@ -168,6 +206,9 @@ const names = new Set([
   "web",
   "ops",
   "cpp",
+  "rules",
+  "news",
+  "lang",
 ]);
 const inputTypes = new Set(["text", "number", "time", "email", "checkbox"]);
 function isolatedForm(html: string): HTMLFormElement | null {
@@ -260,6 +301,111 @@ export function evaluateForm(id: FormId, html: string): string[] {
       "Используй одну форму с включённой проверкой. Внутри оставь только label, input, select и option с указанными в задании именами полей.",
     ];
   const inputs = Array.from(form.querySelectorAll("input"));
+  if (id === "opt-in-reset") {
+    const [rules, news] = inputs;
+    if (
+      form.elements.length !== 2 ||
+      inputs.length !== 2 ||
+      inputs.some(
+        (field, i) =>
+          field.type !== "checkbox" ||
+          !field.willValidate ||
+          field.name !== ["rules", "news"][i] ||
+          field.id !== field.name ||
+          !title(field),
+      )
+    )
+      return [
+        "Проверь id, имена и связь обеих подписей с доступными флажками в исходном порядке.",
+      ];
+    if (
+      rules.checked ||
+      news.checked ||
+      !rules.validity.valueMissing ||
+      !news.validity.valid
+    )
+      return [
+        "Начни без отметок. Только флажок правил должен требовать выбора.",
+      ];
+    news.checked = true;
+    if (form.checkValidity() || !matches(form, [["news", "weekly"]]))
+      return [
+        "Подписка сама по себе не подтверждает правила. Проверь её value.",
+      ];
+    rules.checked = true;
+    if (
+      !form.checkValidity() ||
+      !matches(form, [
+        ["rules", "yes"],
+        ["news", "weekly"],
+      ])
+    )
+      return [
+        "С обеими отметками ожидаем допустимую форму и два параметра: rules=yes, news=weekly.",
+      ];
+    news.checked = false;
+    if (!form.checkValidity() || !matches(form, [["rules", "yes"]]))
+      return ["Прочитав правила, пользователь может продолжить без подписки."];
+    form.reset();
+    return !form.checkValidity() && matches(form, [])
+      ? []
+      : ["Сброс должен убрать обе отметки."];
+  }
+  if (id === "select-languages") {
+    const field = form.querySelector<HTMLSelectElement>("select#lang");
+    if (
+      form.elements.length !== 1 ||
+      !field ||
+      field.name !== "lang" ||
+      !title(field) ||
+      !field.willValidate ||
+      !field.required ||
+      !field.multiple ||
+      field.options.length !== 3
+    )
+      return [
+        "Нужен обязательный список lang с подписью и тремя независимо выбираемыми языками.",
+      ];
+    const options = Array.from(field.options);
+    if (
+      options.some(
+        (option, index) =>
+          option.disabled ||
+          !option.textContent?.trim() ||
+          option.value !== ["ru", "en", "de"][index],
+      )
+    )
+      return [
+        "Сверь три доступных варианта: подписи не пусты, коды — ru, en и de.",
+      ];
+    const defaults: [string, string][] = [
+      ["lang", "ru"],
+      ["lang", "de"],
+    ];
+    if (!field.validity.valid || !matches(form, defaults))
+      return ["При открытии должны быть выбраны только русский и немецкий."];
+    field.selectedIndex = -1;
+    if (!field.validity.valueMissing || !matches(form, []))
+      return [
+        "При снятии всех отметок ожидаем пустой набор данных и ошибку обязательного поля.",
+      ];
+    options[1].selected = true;
+    options[0].selected = true;
+    if (
+      !field.validity.valid ||
+      !matches(form, [
+        ["lang", "ru"],
+        ["lang", "en"],
+      ])
+    )
+      return [
+        "Проверь повторяющиеся записи lang: ru, затем en, независимо от порядка кликов.",
+      ];
+    form.reset();
+    return matches(form, defaults)
+      ? []
+      : ["После сброса должны вернуться исходные два варианта."];
+  }
   if (id === "multiple-tags") {
     if (
       inputs.length !== 3 ||

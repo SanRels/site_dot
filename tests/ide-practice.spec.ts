@@ -7,6 +7,12 @@ import {
 import { formIds, type FormId } from "../src/components/playground/forms";
 
 const styles: Record<LayoutId, string> = {
+  "frame-ratio": "figure {height:auto;aspect-ratio:16/9}",
+  "reading-column":
+    ".stage{box-sizing:border-box;max-width:640px;margin-inline:auto}",
+  "grid-rail":
+    "@media(min-width:721px){.stage{grid-template-columns:180px 1fr}aside{grid-row:span 2}}",
+  "code-scroll": "pre{overflow-x:auto}",
   "box-budget": ".stage { box-sizing: border-box; }",
   "toolbar-edges":
     ".stage {display:flex; align-items:center; justify-content:space-between;}",
@@ -22,6 +28,10 @@ const styles: Record<LayoutId, string> = {
   "center-dialog": ".stage {display:grid;place-items:center;}",
 };
 const documents: Record<FormId, string> = {
+  "opt-in-reset":
+    '<form><label for="rules">Условия</label><input id="rules" name="rules" type="checkbox" value="yes" required><label for="news">Новости</label><input type="checkbox" name="news" id="news" value="weekly"></form>',
+  "select-languages":
+    '<form><label for="lang">Языки</label><select id="lang" name="lang" multiple required><option value="ru" selected>Русский</option><option value="en">Английский</option><option value="de" selected>Немецкий</option></select></form>',
   "seats-range":
     '<form><label>Места<input id="seats" name="seats" type="number" min="1" max="8" required></label></form>',
   "time-slot":
@@ -36,7 +46,21 @@ const documents: Record<FormId, string> = {
     '<form><label>Получатели<input id="emails" name="emails" type="email" multiple required></label></form>',
 };
 
-async function check(page: Page, id: string, file: string, solution: string) {
+const mistakes: Partial<Record<FormId | LayoutId, [string, string, string]>> = {
+  "frame-ratio": ["aspect-ratio:16/9", "height:360px", "320 px:"],
+  "reading-column": ["border-box", "content-box", "738 px:"],
+  "grid-rail": ["721px", "720px", "720 px:"],
+  "code-scroll": ["overflow-x:auto", "overflow-x:hidden", "360 px:"],
+  "opt-in-reset": ['value="weekly"', 'value="yes"', "Подписка сама по себе"],
+  "select-languages": ['value="de" selected', 'value="de"', "При открытии"],
+};
+
+async function check(
+  page: Page,
+  id: LayoutId | FormId,
+  file: string,
+  solution: string,
+) {
   await page.goto("/sandbox?exercise=" + id);
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
@@ -51,11 +75,21 @@ async function check(page: Page, id: string, file: string, solution: string) {
   await expect(problems.first()).not.toContainText(
     /не удалось измерить|не завершилась/i,
   );
-  await page.getByRole("textbox", { name: "Редактор кода" }).focus();
-  await page.keyboard.press("Control+A");
-  await page.keyboard.insertText(solution);
-  await expect(problems).toHaveCount(0);
-  await check.click();
+  async function submit(contents: string) {
+    await page.getByRole("textbox", { name: "Редактор кода" }).focus();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.insertText(contents);
+    await expect(problems).toHaveCount(0);
+    await check.click();
+  }
+  const mistake = mistakes[id];
+  if (mistake) {
+    const [correct, wrong, message] = mistake;
+    expect(solution).toContain(correct);
+    await submit(solution.replace(correct, wrong));
+    await expect(problems.filter({ hasText: message }).first()).toBeVisible();
+  }
+  await submit(solution);
   await expect(
     page.getByText("Все локальные проверки пройдены."),
   ).toBeVisible();

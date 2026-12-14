@@ -33,18 +33,28 @@ async function models(request: Request) {
     remote_host?: unknown;
     remote_model?: unknown;
   };
-  const data = JSON.parse(text + decode.decode()) as { models?: Model[] };
-  // Ollama may include cloud aliases in the list of installed models.
-  return (data.models ?? [])
-    .filter((entry) => !entry.remote_host && !entry.remote_model)
-    .map((entry) => entry.name)
-    .filter(
-      (name): name is string =>
-        typeof name === "string" &&
-        /^[\w./:-]{1,120}$/.test(name) &&
-        !/(^|[:/-])cloud(?:$|:)/i.test(name),
+  const data = JSON.parse(text + decode.decode()) as {
+    models?: unknown;
+  } | null;
+  if (!Array.isArray(data?.models)) throw Error("Invalid Ollama model list");
+  // Skip bad or duplicate entries without hiding healthy installed models.
+  // Cloud aliases are never passed to /api/chat.
+  const local = new Set<string>();
+  for (const raw of data.models as unknown[]) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const entry = raw as Model;
+    if (entry.remote_host || entry.remote_model) continue;
+    const name = entry.name;
+    if (
+      typeof name !== "string" ||
+      !/^[\w./:-]{1,120}$/.test(name) ||
+      /(^|[:/-])cloud(?:$|:)/i.test(name)
     )
-    .slice(0, 100);
+      continue;
+    local.add(name);
+    if (local.size === 100) break;
+  }
+  return [...local];
 }
 
 let active = false;

@@ -49,6 +49,7 @@ test("Наставник: локальные модели, журнал SQLite, 
   });
   let calls = 0;
   let offline = false;
+  let malformedTags = false;
   let reply = () =>
     new Response(token("Стек ") + token("растёт.") + '{"done":true}');
   t.mock.method(
@@ -59,15 +60,24 @@ test("Наставник: локальные модели, журнал SQLite, 
       if (offline) throw Error("Нет локальной службы в тесте");
       assert.equal(options.redirect, "error");
       if (url === "http://127.0.0.1:11434/api/tags")
-        return Response.json({
-          models: [
-            { name: "local:7b" },
-            { name: "alias", remote_host: "remote" },
-            { name: "alias2", remote_model: "remote" },
-            { name: "other:cloud" },
-            { name: "other:70b-cloud" },
-          ],
-        });
+        return Response.json(
+          malformedTags
+            ? { models: 42 }
+            : {
+                models: [
+                  null,
+                  [],
+                  "not a record",
+                  { name: "local:7b" },
+                  { name: "local:7b" },
+                  { name: "bad name with spaces" },
+                  { name: "alias", remote_host: "remote" },
+                  { name: "alias2", remote_model: "remote" },
+                  { name: "other:cloud" },
+                  { name: "other:70b-cloud" },
+                ],
+              },
+        );
       assert.equal(url, "http://127.0.0.1:11434/api/chat");
       const payload = JSON.parse(String(options.body));
       assert.equal(payload.model, input.model);
@@ -84,6 +94,9 @@ test("Наставник: локальные модели, журнал SQLite, 
   offline = true;
   assert.equal((await (await getModels(req())).json()).reason, "offline");
   offline = false;
+  malformedTags = true;
+  assert.equal((await (await getModels(req())).json()).reason, "offline");
+  malformedTags = false;
   assert.deepEqual(await (await getModels(req())).json(), {
     available: true,
     models: ["local:7b"],

@@ -1,11 +1,24 @@
 import { makePreview, previewToken, type Files } from "./preview";
-export const exerciseIds = ["semantic-card", "responsive-grid"] as const;
+import { markup, checkMarkupTask } from "./markup";
+export const exerciseIds = [
+  "semantic-card",
+  "responsive-grid",
+  ...(Object.keys(markup) as (keyof typeof markup)[]),
+] as const;
 export type ExerciseId = (typeof exerciseIds)[number];
 export const exercises: Record<
   ExerciseId,
-  { title: string; objectives: string[]; hints: string[]; files: Files }
+  {
+    lesson: string;
+    title: string;
+    objectives: string[];
+    hints: string[];
+    files: Files;
+  }
 > = {
+  ...markup,
   "semantic-card": {
+    lesson: "web-document",
     title: "Семантическая карточка проекта",
     objectives: [
       "Помести содержимое в main, а карточку — в article.",
@@ -24,6 +37,7 @@ export const exercises: Record<
     },
   },
   "responsive-grid": {
+    lesson: "web-layout",
     title: "Адаптивная сетка карточек",
     objectives: [
       "Сделай .grid настоящей CSS Grid-сеткой.",
@@ -43,7 +57,7 @@ export const exercises: Record<
   },
 };
 export function getExercise(id: string | null): ExerciseId | null {
-  return id === "semantic-card" || id === "responsive-grid" ? id : null;
+  return exerciseIds.find((key) => key === id) ?? null;
 }
 export async function evaluateExercise(
   id: ExerciseId,
@@ -68,6 +82,7 @@ export async function evaluateExercise(
       issues.push("Добавь кнопку с видимой надписью или aria-label.");
     return issues;
   }
+  if (id !== "responsive-grid") return checkMarkupTask(id, files["index.html"]);
   async function measure(width: number): Promise<{
     grid: boolean;
     visible: number;

@@ -2,10 +2,68 @@ export type Files = Record<"index.html" | "style.css" | "script.js", string>;
 export type Log = { type: "log" | "info" | "warn" | "error"; message: string };
 
 export const starter: Files = {
-  "index.html":
-    '<main>\n  <h1>Моя первая страница</h1>\n  <button id="say">Показать сообщение</button>\n  <p id="result" aria-live="polite"></p>\n</main>',
-  "style.css":
-    "body { font: 1rem system-ui; color: #17213d; background: #e7eefb; }\nmain { max-width: 35rem; margin: 3rem auto; padding: 1rem; }\nbutton { padding: .7rem 1rem; cursor: pointer; }",
+  "index.html": `<header>
+  <strong>&lt;/&gt; Dev Academy</strong>
+  <span>Мой сайт</span>
+</header>
+
+<main>
+  <h1>Привет, Dev Academy!</h1>
+  <p>Создаём сайты своими руками</p>
+  <button id="say">Показать сообщение</button>
+  <p id="result" aria-live="polite"></p>
+</main>`,
+  "style.css": `body {
+  margin: 0;
+  color: #fff;
+  background: #10152d;
+  font: 16px system-ui, sans-serif;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  padding: 18px 5%;
+  font-size: 14px;
+}
+main {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  text-align: center;
+  padding: 10vh 12px;
+  min-height: calc(100vh - 60px);
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 46% 91%, #ed8bbb, transparent 53%),
+    linear-gradient(#10152d, #473990 53%, #9673ea);
+}
+/* Два горных хребта, нарисованных на CSS */
+main::before, main::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 57%;
+  z-index: -1;
+  background: linear-gradient(#4e438d, #1a1c50);
+  clip-path: polygon(0 13%,12% 41%,25% 35%,37% 55%,
+    60% 75%,76% 45%,92% 12%,100% 34%,100% 100%,0 100%);
+}
+main::after {
+  height: 40%;
+  background: #141735;
+  transform: scaleX(-1);
+}
+h1 { font-size: clamp(24px, 6vw, 56px); }
+button {
+  background: #5732b6;
+  color: #fff;
+  padding: 12px 24px;
+  border: 1px solid #b1a2fc;
+  border-radius: 32px;
+  cursor: pointer;
+}
+button:hover { background: #44269d; }
+#result { text-shadow: 0 1px 5px #10152d; }`,
   "script.js":
     'document.querySelector("#say").addEventListener("click", () => {\n  document.querySelector("#result").textContent = "Обработчик сработал!";\n  console.info("Нажатие зарегистрировано");\n});',
 };
@@ -59,11 +117,12 @@ export function makePreview(
     ? `<script nonce="${nonce}">{const script=document.createElement("script"); script.nonce=document.currentScript.nonce; script.textContent=${literal(code)}; document.body.append(script); script.remove();}</script>`
     : "";
   // No unsafe-eval: only private nonced scripts can execute within the frame.
-  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; child-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'`;
+  const scriptPolicy = execute || measureGrid ? `'nonce-${nonce}'` : "'none'";
+  const csp = `default-src 'none'; script-src ${scriptPolicy}; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; child-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'`;
   const consoleBridge = `<script nonce="${nonce}">
   const send = (type,args) => {
     const message = args.map(x => { try { return typeof x === 'string' ? x : JSON.stringify(x); } catch { return '[значение недоступно]'; } }).join(' ').slice(0,512);
-    parent.postMessage({channel:'academy-preview',type,message},'*');
+    parent.postMessage({channel:'academy-preview',session:'${nonce}',type,message},'*');
   };
   for (const level of ['log','info','warn','error']) console[level] = (...a) => send(level,a);
   addEventListener('error', event => send('error',[event.message || 'Ошибка загрузки']));
@@ -83,7 +142,7 @@ export function makePreview(
     parent.postMessage({token:'${nonce}',grid:!!g&&getComputedStyle(g).display==='grid',visible:boxes.length,rows:new Set(boxes.map(box=>Math.round(box.top))).size,width:innerWidth},'*');
   }</script>`
       : "";
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${escapeEnd(files["style.css"], "style")}</style>${consoleBridge}</head><body>${template.innerHTML}${js}${probe}</body></html>`;
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${escapeEnd(files["style.css"], "style")}</style>${execute ? consoleBridge : ""}</head><body>${template.innerHTML}${js}${probe}</body></html>`;
 }
 
 export function readLog(input: unknown): Log | null {

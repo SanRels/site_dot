@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAcademy } from "@/components/studio/Studio";
 import type { editor } from "monaco-editor";
 
@@ -22,18 +22,25 @@ export default function Editor({ value, language, onChange }: Props) {
   const setTheme = useRef<typeof editor.setTheme | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const instance = useRef<editor.IStandaloneCodeEditor | null>(null);
-  const model = useRef<editor.ITextModel | null>(null);
+  const swap = useRef<((lang: string, value: string) => void) | null>(null);
+  const selected = useRef(language);
+  const [caret, setCaret] = useState({ lineNumber: 1, column: 1 });
   const change = useRef(onChange);
   const current = useRef(value);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    selected.current = language;
     change.current = onChange;
     current.current = value;
-  }, [value, onChange]);
+    swap.current?.(language, value);
+  }, [language, value, onChange]);
   useEffect(() => {
     let disposed = false;
-    import("monaco-editor")
+    const models = new Map<string, editor.ITextModel>();
+    const views = new Map<string, editor.ICodeEditorViewState | null>();
+    import("monaco-editor/nls/lang/ru.js")
+      .then(() => import("monaco-editor"))
       .then((api) => {
         if (disposed || !box.current) return;
         const scope = globalThis as typeof globalThis & {
@@ -74,9 +81,18 @@ export default function Editor({ value, language, onChange }: Props) {
           },
         };
         setTheme.current = api.editor.setTheme;
-        model.current = api.editor.createModel(current.current, language);
+        let currentLanguage = selected.current;
+        let switching = false;
+        const model = api.editor.createModel(current.current, currentLanguage);
+        models.set(currentLanguage, model);
         instance.current = api.editor.create(box.current, {
-          model: model.current,
+          model,
+          padding: { top: 14, bottom: 14 },
+          tabSize: 2,
+          links: false,
+          dragAndDrop: false,
+          fixedOverflowWidgets: true,
+          lineNumbersMinChars: 3,
           theme: appearance.current.theme,
           automaticLayout: true,
           minimap: { enabled: false },
@@ -85,7 +101,29 @@ export default function Editor({ value, language, onChange }: Props) {
           scrollBeyondLastLine: false,
           ariaLabel: "Редактор кода",
         });
-        instance.current.onDidChangeModelContent(() => {
+        const active = instance.current;
+        swap.current = (lang, text) => {
+          switching = true;
+          try {
+            if (lang !== currentLanguage) {
+              views.set(currentLanguage, active.saveViewState());
+              let next = models.get(lang);
+              if (!next) {
+                next = api.editor.createModel(text, lang);
+                models.set(lang, next);
+              }
+              active.setModel(next);
+              active.restoreViewState(views.get(lang) ?? null);
+              currentLanguage = lang;
+            }
+            if (active.getValue() !== text) active.setValue(text);
+          } finally {
+            switching = false;
+          }
+        };
+        active.onDidChangeCursorPosition(({ position }) => setCaret(position));
+        active.onDidChangeModelContent(() => {
+          if (switching) return;
           const v = instance.current?.getValue();
           if (v !== undefined) change.current(v);
         });
@@ -97,27 +135,38 @@ export default function Editor({ value, language, onChange }: Props) {
     return () => {
       disposed = true;
       instance.current?.dispose();
-      model.current?.dispose();
+      models.forEach((m) => m.dispose());
       instance.current = null;
-      model.current = null;
+      swap.current = null;
     };
-  }, [language]);
+  }, []);
   useEffect(() => {
     appearance.current = { fontSize, theme };
     instance.current?.updateOptions({ fontSize });
     setTheme.current?.(theme);
   }, [fontSize, theme]);
-  useEffect(() => {
-    if (model.current && model.current.getValue() !== value)
-      model.current.setValue(value);
-  }, [value]);
   return (
     <>
-      <div ref={box} hidden={!ready} style={{ height: 340 }} />
-      <p className="editor-shortcuts">
-        Отмена: Ctrl+Z (⌘+Z на Mac). История отмены действует в открытом
-        редакторе и не сохраняется при смене файла или среды; текст черновика
-        сохраняется.
+      <div
+        ref={box}
+        hidden={!ready}
+        style={{ height: "var(--code-height, 340px)", overflow: "hidden" }}
+      />
+      <p
+        className="editor-shortcuts"
+        style={{ fontSize: "0.76rem", padding: ".4rem .7rem" }}
+      >
+        {ready ? (
+          <>
+            {language === "cpp" ? "C++" : language.toUpperCase()} · Стр.{" "}
+            {caret.lineNumber}, стлб. {caret.column} · Ctrl+F поиск · Ctrl+Z
+            отмена · Ctrl+M выход по Tab
+          </>
+        ) : failed ? (
+          "Открыт простой редактор. Monaco недоступен."
+        ) : (
+          "Загружаем Monaco…"
+        )}
       </p>
       {!ready && (
         <textarea

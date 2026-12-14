@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { SaveStatus, useDraft } from "../studio/Draft";
 import { useAcademy } from "@/components/studio/Studio";
+import { useExecution } from "./useExecution";
 import css from "./sandbox.module.css";
 type Status = {
   devopsAvailable: boolean;
@@ -22,7 +23,8 @@ type Result = {
 export default function DevOpsLab() {
   const { setPrefs } = useAcademy();
   const [status, setStatus] = useState<Status | null>(null);
-  const [result, setResult] = useState<Result | null>(null);
+  const { result, notice, busy, execute, clear } =
+    useExecution<Result>("/api/runtime");
   const lab = useDraft(
     "sandbox.incident",
     { draft: "", history: [] as string[] },
@@ -39,7 +41,7 @@ export default function DevOpsLab() {
     },
   );
   const { draft, history } = lab.value;
-  const [busy, setBusy] = useState(false);
+
   const [hint, setHint] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -66,26 +68,10 @@ export default function DevOpsLab() {
     )
       return;
     const commands = [...history, command];
-    setBusy(true);
-    try {
-      const r = await fetch("/api/runtime", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ language: "devops", commands }),
-      });
-      const data = (await r.json()) as Result;
-      setResult(data);
-      if (data.available) {
-        lab.change({ history: commands, draft: "" }, true);
-        if (data.completed) await setPrefs({ lab_devops_incident: true });
-      }
-    } catch {
-      setResult({
-        available: false,
-        reason: "Не удалось запустить изолированный исполнитель.",
-      });
-    } finally {
-      setBusy(false);
+    const data = await execute({ language: "devops", commands });
+    if (data?.available) {
+      lab.change({ history: commands, draft: "" }, true);
+      if (data.completed) await setPrefs({ lab_devops_incident: true });
     }
   }
   return (
@@ -107,8 +93,10 @@ export default function DevOpsLab() {
           type="button"
           disabled={busy || !history.length}
           onClick={() => {
+            if (!confirm("Сбросить историю команд и черновик лаборатории?"))
+              return;
             lab.change({ history: [], draft: "" }, true);
-            setResult(null);
+            clear();
           }}
         >
           Сбросить лабораторию
@@ -175,6 +163,12 @@ export default function DevOpsLab() {
           )}
         </>
       )}
+      {busy && (
+        <button type="button" className={css.cancel} onClick={clear}>
+          Запросить остановку
+        </button>
+      )}
+      <p aria-live="polite">{notice}</p>
       {result && (
         <div aria-live="polite">
           {result.available ? (

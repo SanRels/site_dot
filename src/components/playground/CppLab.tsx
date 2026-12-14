@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useAcademy } from "@/components/studio/Studio";
+import { useExecution, diagnostic } from "./useExecution";
+import { cppIndex } from "@/content/cpp-index";
 import css from "./sandbox.module.css";
 type Exercise = {
   id: string;
@@ -33,8 +35,10 @@ export default function CppLab({
   const [exerciseList, setExerciseList] = useState<Exercise[]>([]);
 
   const exercise = exerciseList.find((e) => e.id === selected);
-  const [result, setResult] = useState<Result | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { result, notice, execute, clear, busy } =
+    useExecution<Result>("/api/cpp-exercise");
+  const [submitted, setSubmitted] = useState("");
+  const [menu, openMenu] = useState(false);
   const { setPrefs } = useAcademy();
   useEffect(() => {
     const c = new AbortController();
@@ -43,8 +47,8 @@ export default function CppLab({
         if (!r.ok) return;
         const data = (await r.json()) as { exercises: Exercise[] };
         const list =
-          data.exercises?.filter(
-            (e) => e.id === "sum-pair" || e.id === "count-positive",
+          data.exercises?.filter((e) =>
+            cppIndex.some(({ id }) => id === e.id),
           ) ?? [];
         setExerciseList(list);
       })
@@ -54,32 +58,43 @@ export default function CppLab({
   if (!exerciseList.length) return null;
   async function check() {
     if (!exercise || busy) return;
-    setBusy(true);
-    setResult(null);
-    try {
-      const r = await fetch("/api/cpp-exercise", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ exerciseId: exercise.id, source }),
-      });
-      const data = (await r.json()) as Result;
-      setResult(data);
-      if (data.passed) await setPrefs({ ["lab_" + exercise.id]: true });
-    } catch {
-      setResult({ available: false, error: "Тесты недоступны." });
-    } finally {
-      setBusy(false);
-    }
+    setSubmitted(source);
+    const data = await execute({ exerciseId: exercise.id, source });
+    if (data?.passed) await setPrefs({ ["lab_" + exercise.id]: true });
   }
+  const reason = (
+    {
+      "wrong-answer":
+        "Вывод отличается от ожидаемого. Проверь граничные случаи, пробелы и порядок значений.",
+      runtime:
+        "Ошибка во время выполнения. Проверь границы массивов и делители.",
+      compile: diagnostic(result?.failed?.diagnostic ?? ""),
+      "output-limit": "Вывод превысил лимит. Проверь условие выхода из цикла.",
+      timeout:
+        "Превышено время проверки. Убедись, что каждый цикл завершается.",
+    } as Record<string, string>
+  )[result?.failed?.kind ?? ""];
   return (
     <section className={css.panel}>
       <div className={css.actions}>
         <button
           type="button"
+          aria-expanded={menu}
+          aria-controls="cpp-exercises"
+          onClick={() => openMenu(!menu)}
+        >
+          Задания C++ · {exerciseList.length} {menu ? "▴" : "▾"}
+        </button>
+        {!menu && <span>{exercise?.title ?? "Свободный код"}</span>}
+      </div>
+      <div id="cpp-exercises" className={css.actions} hidden={!menu}>
+        <button
+          type="button"
           disabled={busy}
           aria-pressed={!selected}
           onClick={() => {
-            setResult(null);
+            clear();
+            openMenu(false);
             onSelect(null);
           }}
         >
@@ -92,7 +107,8 @@ export default function CppLab({
             aria-pressed={e.id === selected}
             disabled={busy}
             onClick={() => {
-              setResult(null);
+              clear();
+              openMenu(false);
               onSelect(e.id);
             }}
           >
@@ -104,10 +120,14 @@ export default function CppLab({
         <>
           <h2>{exercise.title}</h2>
           <p>{exercise.prompt}</p>
-          <p>Пример ввода:</p>
-          <pre>{exercise.sample.input}</pre>
-          <p>Ожидаемый вывод:</p>
-          <pre>{exercise.sample.output}</pre>
+          <div className={css.samples}>
+            <div>
+              Пример ввода<pre>{exercise.sample.input}</pre>
+            </div>
+            <div>
+              Ожидаемый вывод<pre>{exercise.sample.output}</pre>
+            </div>
+          </div>
           <div className={css.actions}>
             <button
               type="button"
@@ -119,7 +139,8 @@ export default function CppLab({
                   )
                 ) {
                   loadStarter(exercise.starter);
-                  setResult(null);
+                  clear();
+                  openMenu(false);
                 }
               }}
             >
@@ -139,8 +160,22 @@ export default function CppLab({
               исполнителя.
             </p>
           )}
+          <small>
+            Автопроверка использует C++20. Для самостоятельного запуска можно
+            выбрать стандарт отдельно.
+          </small>
+          {busy && (
+            <button type="button" className={css.cancel} onClick={clear}>
+              Запросить остановку проверки
+            </button>
+          )}
           <div aria-live="polite">
+            {notice}
+            {result && submitted !== source && (
+              <p>Код изменился после запуска. Проверь новую версию.</p>
+            )}
             {result &&
+              submitted === source &&
               (result.available ? (
                 <>
                   <p>
@@ -150,6 +185,7 @@ export default function CppLab({
                     Пройдено: {result.passedTests ?? 0}/{result.totalTests ?? 0}
                     .
                   </p>
+                  {reason && <p>{reason}</p>}
                   {result.failed?.diagnostic && (
                     <pre>{result.failed.diagnostic}</pre>
                   )}

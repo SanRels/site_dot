@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { FileUp } from "lucide-react";
+import css from "./Desk.module.css";
 import { api, reason, useAcademy } from "./Studio";
 const titles = {
   notes: "Заметки",
@@ -15,6 +17,7 @@ export function Restore() {
   const { reload } = useAcademy();
   const [preview, set] = useState<(Preview & { backup: string }) | null>(null),
     [busy, wait] = useState(false),
+    [filename, showFile] = useState(""),
     [notice, info] = useState("");
   async function snapshot() {
     wait(true);
@@ -37,7 +40,12 @@ export function Restore() {
       wait(false);
     }
   }
+  function closePreview() {
+    set(null);
+    showFile("");
+  }
   async function inspect(file: File) {
+    showFile(file.name);
     set(null);
     wait(true);
     info("");
@@ -64,7 +72,7 @@ export function Restore() {
         backup: preview.backup,
         token: preview.token,
       });
-      set(null);
+      closePreview();
       info(
         "Добавлено записей: " +
           Object.values(result.summary).reduce((n, x) => n + x.add, 0) +
@@ -104,17 +112,27 @@ export function Restore() {
         данные не заменяются. Импортированные попытки архивируются и не дают
         зачёта.
       </p>
-      <input
-        disabled={busy}
-        type="file"
-        aria-label="Выбрать резервную копию JSON"
-        accept=".json,application/json"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void inspect(file);
-          e.target.value = "";
-        }}
-      />
+      <div className="row">
+        <label className={"btn " + css.picker}>
+          <FileUp aria-hidden size={18} />
+          Выбрать файл JSON
+          <input
+            disabled={busy}
+            type="file"
+            aria-label="Выбрать резервную копию JSON"
+            aria-describedby="restore-filename"
+            accept=".json,application/json"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void inspect(file);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <span id="restore-filename" aria-live="polite">
+          {filename ? <bdi>{filename}</bdi> : "Файл не выбран"}
+        </span>
+      </div>
       {preview && (
         <>
           <table className="restoreTable">
@@ -140,7 +158,7 @@ export function Restore() {
             <button className="btn primary" onClick={apply} disabled={busy}>
               Подтвердить восстановление
             </button>
-            <button className="btn" onClick={() => set(null)} disabled={busy}>
+            <button className="btn" onClick={closePreview} disabled={busy}>
               Отмена
             </button>
           </div>

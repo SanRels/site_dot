@@ -181,3 +181,41 @@ test("Заметки: выбор той же записи и переключе�
     await request.delete(path + "?id=" + id, { headers });
   }
 });
+
+test("Выбор копии JSON с клавиатуры показывает имя файла и позволяет отменить импорт", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  const input = page.getByLabel("Выбрать резервную копию JSON");
+  const label = page.locator("label").filter({ has: input });
+  await expect(label).toContainText("Выбрать файл JSON");
+  await expect(page.getByText("Файл не выбран")).toBeVisible();
+  await input.focus();
+  await expect(label).toHaveCSS("outline-width", "3px");
+  const [dialog] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    input.press("Enter"),
+  ]);
+  await dialog.setFiles({
+    name: "Учебная копия.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        notes: [],
+        cards: [],
+        settings: [],
+        attempts: [],
+      }),
+    ),
+  });
+  await expect(page.getByText("Учебная копия.json")).toBeVisible();
+  await expect(
+    page.getByRole("table", { name: "Предпросмотр восстановления" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Отмена", exact: true }).click();
+  await expect(page.getByText("Файл не выбран")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Подтвердить восстановление" }),
+  ).toHaveCount(0);
+});

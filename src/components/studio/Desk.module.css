@@ -349,17 +349,34 @@
 .prefs fieldset {
   max-width: 100%;
 }
-.prefs input[type="file"] {
-  min-width: 0;
-}
-.prefs input[type="file"]::file-selector-button {
-  color: var(--ink);
-  background: var(--raised);
-  border-radius: 0.65rem;
-  border: 1px solid var(--line);
-  padding: 0.65rem;
+.prefs .picker {
+  position: relative;
   cursor: pointer;
-  margin-right: 0.65rem;
+  min-height: 2.75rem;
+  max-width: 100%;
+}
+.picker input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.picker:focus-within {
+  outline: 3px solid var(--tone);
+  outline-offset: 3px;
+}
+.picker:has(:disabled) {
+  opacity: 0.65;
+  cursor: wait;
+}
+.picker + span {
+  color: var(--muted);
+  min-width: 0;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
 }
 .swatch {
   height: 1rem;

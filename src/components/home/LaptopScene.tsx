@@ -9,7 +9,6 @@ import {
   MathUtils,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   PerspectiveCamera,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -179,10 +178,8 @@ function Studio({ animate }: Pick<Props, "animate">) {
   const laptop = useRef<Group>(null);
   const hinge = useRef<Group>(null);
   const shadow = useRef<Mesh>(null);
-  const cover = useRef<Mesh>(null);
-  const screen = useRef<MeshBasicMaterial>(null);
   const badges = useRef<Group>(null);
-  const elapsed = useRef(animate ? 0 : 2);
+  const elapsed = useRef(0);
   const maps = useMemo(
     () => ({
       room: studioLight(),
@@ -203,28 +200,17 @@ function Studio({ animate }: Pick<Props, "animate">) {
   );
 
   useFrame(({ pointer }, delta) => {
-    if (
-      !laptop.current ||
-      !hinge.current ||
-      !shadow.current ||
-      !cover.current ||
-      !screen.current ||
-      !badges.current
-    )
+    if (!laptop.current || !hinge.current || !shadow.current || !badges.current)
       return;
     if (animate) elapsed.current += Math.min(delta, 0.14);
-    else if (elapsed.current < 1.7) elapsed.current = 1.7;
     const t = elapsed.current;
-    const start = MathUtils.smootherstep(t, 0, 1.06);
-    const reveal = MathUtils.smoothstep(t, 0.63, 1.52);
-    hinge.current.rotation.x = 1.02 - 1.215 * start;
-    screen.current.color.setScalar(
-      0.04 + 0.96 * MathUtils.smoothstep(t, 0.4, 0.95),
-    );
-    cover.current.visible = reveal < 1;
-    cover.current.scale.y = 1 - reveal;
-    cover.current.position.y = 0.119 + (1 - reveal) * 1.035;
-    const lift = 0.04 * Math.sin(t * 1.12);
+    // The local still already shows an open, lit laptop. Begin at a nearby
+    // open pose rather than replaying a closed lid after the asset swaps.
+    // The final few degrees settle naturally while the screen stays visible.
+    const settled = animate ? MathUtils.smootherstep(t, 0, 0.72) : 1;
+    hinge.current.rotation.x = -0.195 + 0.043 * (1 - settled);
+    const phase = t + 1.75;
+    const lift = 0.04 * Math.sin(phase * 1.12);
     laptop.current.position.y = lift;
     shadow.current.scale.setScalar(1 + lift * 0.36);
     if (animate) {
@@ -245,15 +231,13 @@ function Studio({ animate }: Pick<Props, "animate">) {
       const [, , x, y, size, angle] = tiles[i];
       item.position.set(
         x,
-        y + Math.sin(t * 1.08 + i * 0.74) * 0.045,
+        y + Math.sin(phase * 1.08 + i * 0.74) * 0.045,
         i === 6 ? -0.81 : -0.3,
       );
-      item.scale.setScalar(
-        size * MathUtils.smootherstep(t, 0.51 + i * 0.05, 1.12 + i * 0.05),
-      );
+      item.scale.setScalar(size);
       item.rotation.set(
-        -0.15 + Math.sin(t + i) * 0.08,
-        (x > 0 ? -0.29 : 0.32) + Math.cos(t * 0.7 + i) * 0.1,
+        -0.15 + Math.sin(phase + i) * 0.08,
+        (x > 0 ? -0.29 : 0.32) + Math.cos(phase * 0.7 + i) * 0.1,
         angle,
       );
     });
@@ -315,15 +299,7 @@ function Studio({ animate }: Pick<Props, "animate">) {
           </RoundedBox>
           <mesh position={[0, 1.155, 0.053]}>
             <planeGeometry args={[3.465, 2.072]} />
-            <meshBasicMaterial
-              ref={screen}
-              map={maps.display}
-              toneMapped={false}
-            />
-          </mesh>
-          <mesh ref={cover} position={[0, 1.155, 0.055]}>
-            <planeGeometry args={[3.47, 2.073]} />
-            <meshBasicMaterial color="#0b0b16" toneMapped={false} />
+            <meshBasicMaterial map={maps.display} toneMapped={false} />
           </mesh>
           <mesh position={[0, 2.246, 0.055]}>
             <circleGeometry args={[0.014, 12]} />

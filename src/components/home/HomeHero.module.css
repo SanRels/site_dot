@@ -161,8 +161,8 @@
     top: 50%;
   }
 }
-/* The poster shows an open lid. Swap both layers on the first frame:
-   a crossfade would superimpose a second lid on the opening laptop. */
+/* The open-lid poster matches the initial 3D pose. Swap the two layers
+   at once so the hardware never shows two edges or screens at once. */
 .canvas,
 .fallback {
   position: absolute;

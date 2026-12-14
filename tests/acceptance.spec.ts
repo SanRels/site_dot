@@ -5,7 +5,7 @@ test("главная и каждое направление доступны н�
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/?home=1");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   for (const track of tracks) {
     await page.goto("/learn/" + track.id);
@@ -102,7 +102,7 @@ for (const [width, height] of [
     "главная помещается в " + width + "×" + height,
     async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height });
-      await page.goto("/");
+      await page.goto("/?home=1");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),

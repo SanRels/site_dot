@@ -116,7 +116,7 @@ test("SQLite migration persists attempts and notes; invalid choices do not creat
     try {
       assert.equal(
         reopened.prepare("PRAGMA user_version").get()?.user_version,
-        2,
+        3,
       );
       assert.equal(
         reopened.prepare("SELECT count(*) AS n FROM attempts").get()?.n,

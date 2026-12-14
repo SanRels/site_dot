@@ -16,6 +16,7 @@ import {
   Copy,
 } from "lucide-react";
 import { tracks, projects, type Lesson, type Track } from "@/content/catalog";
+import { useDraft, SaveStatus } from "./Draft";
 import { Workspace } from "./Workspace";
 import { PracticeLabs, labs, labHref } from "./PracticeLabs";
 import HomeHero from "@/components/home/HomeHero";
@@ -108,17 +109,26 @@ function Courses() {
   );
 }
 function Continue() {
-  const { ready, attempts, completed } = useAcademy();
+  const { ready, attempts, completed, settings } = useAcademy();
   if (!ready) return null;
+  const last = lessons.find(
+    (l) => l.href === settings.lastLesson && !completed.includes(l.lesson.id),
+  );
   const next =
+    last ??
     lessons.find(
       (l) =>
         l.track.id === attempts[0]?.trackId && !completed.includes(l.lesson.id),
-    ) ?? lessons.find((l) => !completed.includes(l.lesson.id));
+    ) ??
+    lessons.find((l) => !completed.includes(l.lesson.id));
   return (
     <Link className="resume" href={next?.href ?? "/review"}>
       <span>
-        {next ? (attempts.length ? "Продолжить" : "Первый урок") : "Повторение"}
+        {next
+          ? last || attempts.length
+            ? "Продолжить"
+            : "Первый урок"
+          : "Повторение"}
       </span>
       <strong>{next?.lesson.title ?? "Открыть карточки"}</strong>
       <ArrowRight size={18} />
@@ -578,6 +588,31 @@ export function Progress() {
     </div>
   );
 }
+function ProjectDraft({ id, title }: { id: string; title: string }) {
+  const draft = useDraft(
+    "project." + id,
+    "",
+    (value) => typeof value === "string" && value.length <= 64000,
+  );
+  return (
+    <div className="stack">
+      <label>
+        Черновик проекта
+        <textarea
+          className="field"
+          rows={5}
+          aria-label={"Черновик проекта: " + title}
+          maxLength={64000}
+          value={draft.value}
+          disabled={!draft.ready}
+          placeholder="Код, решение или следующий шаг…"
+          onChange={(e) => draft.change(e.target.value)}
+        />
+      </label>
+      <SaveStatus drafts={[draft]} />
+    </div>
+  );
+}
 export function Projects() {
   const { settings, setPrefs } = useAcademy();
   return (
@@ -619,6 +654,7 @@ export function Projects() {
                 <li key={t}>{t}</li>
               ))}
             </ul>
+            <ProjectDraft id={p.id} title={p.title} />
             <Link href={"/notes?project=" + p.id} className="textlink">
               <NotebookPen size={18} /> Записать решение
             </Link>

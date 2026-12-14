@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { SaveStatus, useDraft } from "../studio/Draft";
 import { useAcademy } from "@/components/studio/Studio";
 import css from "./sandbox.module.css";
 type Status = {
@@ -22,8 +23,22 @@ export default function DevOpsLab() {
   const { setPrefs } = useAcademy();
   const [status, setStatus] = useState<Status | null>(null);
   const [result, setResult] = useState<Result | null>(null);
-  const [draft, setDraft] = useState("");
-  const [history, setHistory] = useState<string[]>([]);
+  const lab = useDraft(
+    "sandbox.incident",
+    { draft: "", history: [] as string[] },
+    (v) => {
+      const state = v as { draft: string; history: string[] } | null;
+      return (
+        !!state &&
+        typeof state.draft === "string" &&
+        state.draft.length <= 70 &&
+        Array.isArray(state.history) &&
+        state.history.length <= 20 &&
+        state.history.every((c) => typeof c === "string" && c.length <= 70)
+      );
+    },
+  );
+  const { draft, history } = lab.value;
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState(false);
   useEffect(() => {
@@ -61,8 +76,7 @@ export default function DevOpsLab() {
       const data = (await r.json()) as Result;
       setResult(data);
       if (data.available) {
-        setHistory(commands);
-        setDraft("");
+        lab.change({ history: commands, draft: "" }, true);
         if (data.completed) await setPrefs({ lab_devops_incident: true });
       }
     } catch {
@@ -93,9 +107,8 @@ export default function DevOpsLab() {
           type="button"
           disabled={busy || !history.length}
           onClick={() => {
-            setHistory([]);
+            lab.change({ history: [], draft: "" }, true);
             setResult(null);
-            setDraft("");
           }}
         >
           Сбросить лабораторию
@@ -116,6 +129,8 @@ export default function DevOpsLab() {
             : status.devopsReason ||
               "Не настроен безопасный исполнитель. Команды не выполняются."}
       </div>
+      <SaveStatus drafts={[lab]} />
+      {history.length > 0 && <pre>{history.join("\n")}</pre>}
       {status?.devopsAvailable && (
         <>
           <form
@@ -132,7 +147,8 @@ export default function DevOpsLab() {
                 list="academy-devops-commands"
                 value={draft}
                 maxLength={70}
-                onChange={(e) => setDraft(e.target.value)}
+                disabled={busy || !lab.ready}
+                onChange={(e) => lab.change({ history, draft: e.target.value })}
               />
             </label>
             <datalist id="academy-devops-commands">

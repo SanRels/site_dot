@@ -3,13 +3,16 @@ import {
   createContext,
   useContext,
   useState,
+  useRef,
+  Suspense,
   useEffect,
   useLayoutEffect,
   useCallback,
   ReactNode,
 } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { tracks } from "@/content/catalog";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   CodeXml,
   BookOpen,
@@ -58,10 +61,12 @@ export async function api<T>(
   data?: unknown,
   method = data === undefined ? "GET" : "POST",
 ): Promise<T> {
+  const body = JSON.stringify(data);
   const response = await fetch("/api/" + path, {
     method,
     headers: data === undefined ? {} : { "content-type": "application/json" },
-    body: JSON.stringify(data),
+    body,
+    keepalive: !!body && new Blob([body]).size < 58000,
     cache: "no-store",
   });
   const payload = await response.json();
@@ -87,6 +92,54 @@ const links = [
   { href: "/mentor", title: "Наставник", Icon: Sparkles },
   { href: "/settings", title: "Настройки", Icon: Settings2 },
 ];
+// Only internal, known routes can be reopened. A settings import is not a
+// trusted navigation target; never pass arbitrary stored strings to the router.
+function restorable(route: unknown): route is string {
+  if (typeof route !== "string" || route.length > 300) return false;
+  if (
+    tracks.some((t) =>
+      t.lessons.some((l) => route === "/learn/" + t.id + "/" + l.id),
+    )
+  )
+    return true;
+  return /^\/(?:notes|projects|practice|review|mentor|sandbox)(?:\?(?:track|exercise|lesson|project|id)=[a-zA-Z0-9_-]+(?:&(?:track|exercise|lesson|project|id)=[a-zA-Z0-9_-]+)*)?$/.test(
+    route,
+  );
+}
+function Session() {
+  const { ready, settings, setPrefs } = useAcademy();
+  const path = usePathname(),
+    query = useSearchParams().toString(),
+    router = useRouter();
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const route = query ? path + "?" + query : path;
+    if (previous.current === route) return;
+    const initial = previous.current === null;
+    previous.current = route;
+    if (path === "/") {
+      if (initial && !query && restorable(settings.lastSession)) {
+        router.replace(settings.lastSession);
+      } else if (!initial && settings.lastSession)
+        void setPrefs({ lastSession: "" });
+      return;
+    }
+    const lastSession = restorable(route)
+      ? route
+      : restorable(path)
+        ? path
+        : null;
+    if (lastSession && lastSession !== settings.lastSession) {
+      void setPrefs(
+        path.startsWith("/learn/")
+          ? { lastSession, lastLesson: path }
+          : { lastSession },
+      );
+    }
+  }, [path, query, ready, router, setPrefs, settings.lastSession]);
+  return null;
+}
 export function Studio({ children }: { children: ReactNode }) {
   const path = usePathname(),
     router = useRouter();
@@ -97,26 +150,52 @@ export function Studio({ children }: { children: ReactNode }) {
   const focus =
     store.settings.focus === true &&
     (path.startsWith("/learn/") || path === "/sandbox");
+  const writes = useRef(Promise.resolve(true));
+  const pending = useRef<Preferences>({});
+  const sequence = useRef(0);
+  const [writeError, fail] = useState("");
   const reload = useCallback(async () => {
+    const id = ++sequence.current;
     try {
-      const snapshot = await api<Snapshot>("state");
-      setStore(snapshot);
+      // If preferences changed while reading, request a fresh snapshot once
+      // its writer settles rather than overwriting the user's latest edit.
+      let snapshot: Snapshot;
+      for (;;) {
+        const previous = writes.current;
+        await previous;
+        snapshot = await api<Snapshot>("state");
+        if (id !== sequence.current) return;
+        if (previous === writes.current) break;
+      }
+      setStore({
+        ...snapshot,
+        settings: { ...snapshot.settings, ...pending.current },
+      });
       setError("");
       setReady(true);
     } catch (e) {
-      setError(reason(e));
+      if (id === sequence.current) setError(reason(e));
     }
   }, []);
-  const setPrefs = useCallback(async (settings: Preferences) => {
-    try {
-      await api("state", { settings });
-      setStore((s) => ({ ...s, settings: { ...s.settings, ...settings } }));
-      setError("");
-      return true;
-    } catch (e) {
-      setError(reason(e));
-      return false;
-    }
+  const setPrefs = useCallback((settings: Preferences) => {
+    Object.assign(pending.current, settings);
+    setStore((s) => ({ ...s, settings: { ...s.settings, ...settings } }));
+    const next = writes.current.then(async () => {
+      const batch = { ...pending.current };
+      if (!Object.keys(batch).length) return true;
+      try {
+        await api("state", { settings: batch });
+        for (const [key, value] of Object.entries(batch))
+          if (pending.current[key] === value) delete pending.current[key];
+        fail("");
+        return true;
+      } catch (e) {
+        fail("Настройки не сохранены. " + reason(e));
+        return false;
+      }
+    });
+    writes.current = next;
+    return next;
   }, []);
   useEffect(() => {
     const handle = window.setTimeout(() => void reload(), 0);
@@ -149,6 +228,9 @@ export function Studio({ children }: { children: ReactNode }) {
   };
   return (
     <Context.Provider value={{ ...store, reload, setPrefs, ready }}>
+      <Suspense fallback={null}>
+        <Session />
+      </Suspense>
       <MotionConfig reducedMotion={p.still ? "always" : "user"}>
         <div
           className="studio"
@@ -242,6 +324,18 @@ export function Studio({ children }: { children: ReactNode }) {
                 >
                   {focus ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
                 </button>
+              )}
+              {writeError && (
+                <div role="alert" className="error">
+                  {writeError}{" "}
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => void setPrefs({})}
+                  >
+                    Повторить сохранение
+                  </button>
+                </div>
               )}
               {error && (
                 <div role="alert" className="error">

@@ -10,7 +10,7 @@ test("визуальные свидетельства студии и учебн
   );
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/?home=1", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const capture = async (name: string) => {
     const path = testInfo.outputPath(name);

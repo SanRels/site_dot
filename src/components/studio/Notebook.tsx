@@ -76,15 +76,17 @@ function Editor({
     clearTimeout(timer.current);
     const draft = current.current;
     if (!draft) return true;
-    if (!draft.title.trim()) {
-      info("Введи заголовок, чтобы сохранить заметку.");
+    if (!draft.title.trim() && !draft.body.trim()) {
+      info("Напиши заголовок или текст заметки.");
       return false;
     }
     const version = revision.current;
     current.current = null;
     info("Сохраняем…");
     try {
-      const saved = await persist(draft);
+      const saved = await persist(
+        draft.title.trim() ? draft : { ...draft, title: "Без заголовка" },
+      );
       list((old) => [saved, ...old.filter((n) => n.id !== saved.id)]);
       if (version === revision.current) info("Сохранено");
       return true;
@@ -120,9 +122,17 @@ function Editor({
         e.returnValue = true;
       }
     };
+    const flush = () => void save();
+    const hide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", flush);
     window.addEventListener("beforeunload", warn);
     return () => {
       stale = true;
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", flush);
       window.removeEventListener("beforeunload", warn);
       void save();
     };
@@ -251,7 +261,7 @@ function Editor({
             <div className="row">
               <button
                 className="btn primary"
-                disabled={!note.title.trim()}
+                disabled={!note.title.trim() && !note.body.trim()}
                 onClick={save}
               >
                 Сохранить

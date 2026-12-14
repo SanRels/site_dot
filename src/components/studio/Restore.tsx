@@ -16,6 +16,27 @@ export function Restore() {
   const [preview, set] = useState<(Preview & { backup: string }) | null>(null),
     [busy, wait] = useState(false),
     [notice, info] = useState("");
+  async function snapshot() {
+    wait(true);
+    info("");
+    try {
+      const result = await api<{ name: string; bytes: number }>(
+        "snapshots",
+        {},
+      );
+      info(
+        "Сохранена полная копия: " +
+          result.name +
+          " (" +
+          Math.ceil(result.bytes / 1024) +
+          " КиБ).",
+      );
+    } catch (e) {
+      info(reason(e));
+    } finally {
+      wait(false);
+    }
+  }
   async function inspect(file: File) {
     set(null);
     wait(true);
@@ -60,16 +81,20 @@ export function Restore() {
     <section className="panel stack">
       <h2>Личные данные</h2>
       <p>
-        JSON подходит для переноса данных, но не заменяет полную резервную
-        копию. Импорт ограничен 1 МиБ, 5 000 заметок, 5 000 карточек, 300
-        настроек и 10 000 попыток. Если выгрузка превысит хотя бы один лимит,
-        загрузить её обратно не получится.
+        JSON переносит заметки, карточки, настройки и архив попыток, но не
+        черновики кода, историю наставника и зачёты лабораторных. Импорт
+        ограничен 1 МиБ, 5 000 заметок, 5 000 карточек, 300 настроек и 10 000
+        попыток. Если выгрузка превысит хотя бы один лимит, загрузить её обратно
+        не получится.
       </p>
       <p>
-        Для полного восстановления базы останови приложение и сохрани каталог с
-        файлом SQLite. Отметки лабораторных через JSON не восстанавливаются,
-        черновики кода остаются в браузере.
+        Полная копия SQLite включает сохранённые черновики, результаты и
+        настройки. Дождись окончания автосохранения. Инструкция по
+        восстановлению есть в README.
       </p>
+      <button className="btn" type="button" disabled={busy} onClick={snapshot}>
+        Создать полную копию SQLite
+      </button>
       <a href="/api/backup" className="btn" download>
         Экспортировать JSON
       </a>

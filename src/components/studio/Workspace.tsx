@@ -1,11 +1,5 @@
 "use client";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type PointerEvent,
-} from "react";
+import { useRef, useState, type ReactNode, type PointerEvent } from "react";
 import {
   Braces,
   BookOpen,
@@ -16,6 +10,7 @@ import {
 import type { Lesson, Track } from "@/content/catalog";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useDraft, SaveStatus } from "./Draft";
 import { Notebook } from "./Notebook";
 import { useAcademy } from "./Studio";
 
@@ -31,34 +26,14 @@ const panes = [
 ] as const;
 function Scratchpad({ lesson, track }: { lesson: Lesson; track: Track }) {
   const initial = lesson.example?.code ?? "";
-  const key = "dev-academy.scratch." + lesson.id;
-  const [code, edit] = useState(initial),
-    [ready, enable] = useState(false),
-    [message, notify] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      try {
-        edit(localStorage.getItem(key) ?? initial);
-      } catch {
-        notify("Сохранение в этом браузере отключено.");
-      }
-      enable(true);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [initial, key]);
-  function change(text: string) {
-    edit(text);
-    if (text.length > 64000) {
-      notify("Код длиннее 64 000 символов. Изменения не сохранены.");
-      return;
-    }
-    try {
-      localStorage.setItem(key, text);
-      notify("Черновик сохранён в браузере.");
-    } catch {
-      notify("Не удалось сохранить черновик. Скопируй код перед уходом.");
-    }
-  }
+  const draft = useDraft(
+    "scratch." + lesson.id,
+    initial,
+    (v) => typeof v === "string" && v.length <= 64000,
+    () => localStorage.getItem("dev-academy.scratch." + lesson.id) ?? undefined,
+  );
+  const { value: code, ready, change } = draft;
+  const [message, notify] = useState("");
   const language = lesson.example?.language ?? "plaintext";
   return (
     <section className="stack scratch" aria-label="Черновик урока">
@@ -72,11 +47,12 @@ function Scratchpad({ lesson, track }: { lesson: Lesson; track: Track }) {
         <Monaco
           value={code}
           language={language === "bash" ? "shell" : language}
-          onChange={change}
+          onChange={(v) => change(v)}
         />
       )}
       <div className="row">
         <button
+          disabled={!ready}
           className="btn"
           onClick={async () => {
             try {
@@ -100,6 +76,7 @@ function Scratchpad({ lesson, track }: { lesson: Lesson; track: Track }) {
           Вернуть пример
         </button>
       </div>
+      <SaveStatus drafts={[draft]} />
       <p aria-live="polite">{message}</p>
       <p>
         Для запуска скопируй код в песочницу. Этот черновик не исполняется и не
@@ -125,7 +102,10 @@ export function Workspace({
 }) {
   const { settings, setPrefs, ready } = useAcademy();
   const [drag, resize] = useState<number | null>(null);
-  const [pane, choose] = useState<"road" | "code" | "note">("road");
+  const pane =
+    settings.lessonPane === "code" || settings.lessonPane === "note"
+      ? settings.lessonPane
+      : "road";
   const parent = useRef<HTMLDivElement>(null);
   const saved =
     typeof settings.lessonWidth === "number" ? clamp(settings.lessonWidth) : 32;
@@ -164,8 +144,7 @@ export function Workspace({
             aria-pressed={!collapsed && pane === key}
             aria-controls="lessonPane"
             onClick={() => {
-              if (collapsed) void setPrefs({ collapsed: false });
-              choose(key);
+              void setPrefs({ collapsed: false, lessonPane: key });
             }}
           >
             <Icon size={16} />

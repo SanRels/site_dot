@@ -18,16 +18,20 @@ type Result = {
   error?: string;
 };
 export default function CppLab({
+  selected,
+  onSelect,
   source,
   loadStarter,
   runnerReady,
 }: {
+  selected: string | null;
+  onSelect: (id: string | null) => void;
   source: string;
   loadStarter: (source: string) => void;
   runnerReady: boolean;
 }) {
   const [exerciseList, setExerciseList] = useState<Exercise[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+
   const exercise = exerciseList.find((e) => e.id === selected);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,8 +47,6 @@ export default function CppLab({
             (e) => e.id === "sum-pair" || e.id === "count-positive",
           ) ?? [];
         setExerciseList(list);
-        const requested = new URLSearchParams(location.search).get("exercise");
-        if (list.some((e) => e.id === requested)) setSelected(requested);
       })
       .catch(() => {});
     return () => c.abort();
@@ -72,6 +74,17 @@ export default function CppLab({
   return (
     <section className={css.panel}>
       <div className={css.actions}>
+        <button
+          type="button"
+          disabled={busy}
+          aria-pressed={!selected}
+          onClick={() => {
+            setResult(null);
+            onSelect(null);
+          }}
+        >
+          Свободный код
+        </button>
         {exerciseList.map((e) => (
           <button
             type="button"
@@ -80,7 +93,7 @@ export default function CppLab({
             disabled={busy}
             onClick={() => {
               setResult(null);
-              setSelected(e.id);
+              onSelect(e.id);
             }}
           >
             {e.title}

@@ -1,16 +1,13 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useSearchParams } from "next/navigation";
+import { useDraft, SaveStatus } from "../studio/Draft";
 import { Braces, Cpu, Terminal } from "lucide-react";
 import Editor from "./Editor";
 import DevOpsLab from "./DevOpsLab";
 import CppLab from "./CppLab";
 import { useAcademy } from "@/components/studio/Studio";
-import {
-  exercises,
-  getExercise,
-  evaluateExercise,
-  type ExerciseId,
-} from "./exercises";
+import { exercises, getExercise, evaluateExercise } from "./exercises";
 import {
   type Files,
   type Log,
@@ -49,25 +46,137 @@ type Runtime = {
   outputLimited?: boolean;
 };
 
+type Layout = { file: keyof Files; width: number; split: number; mode: Mode };
+const legacy = () =>
+  JSON.parse(localStorage.getItem("dev-academy.sandbox.v1") || "null");
+const defaults: Layout = {
+  file: "index.html",
+  width: 0,
+  split: 50,
+  mode: "frontend",
+};
+const validMode = (mode: unknown): mode is Mode =>
+  tabs.some((t) => t.id === mode);
+function validLayout(value: unknown) {
+  const v = value as Layout | null;
+  return (
+    !!v &&
+    validMode(v.mode) &&
+    keys.includes(v.file) &&
+    Number.isFinite(v.width) &&
+    v.width >= 0 &&
+    v.width <= 1920 &&
+    Number.isFinite(v.split) &&
+    v.split >= 30 &&
+    v.split <= 70
+  );
+}
+const isSource = (v: unknown) => typeof v === "string" && v.length <= 32000;
 export default function Sandbox() {
+  const params = useSearchParams();
+  return (
+    <Playground
+      key={params.toString()}
+      requested={params.get("track")}
+      lab={params.get("exercise")}
+    />
+  );
+}
+function Playground({
+  requested,
+  lab,
+}: {
+  requested: string | null;
+  lab: string | null;
+}) {
   const { setPrefs } = useAcademy();
-  const [exercise, setExercise] = useState<ExerciseId | null>(null);
+  const exercise = getExercise(lab);
+  const cppLab = lab === "sum-pair" || lab === "count-positive" ? lab : null;
+  const [selected, select] = useState<string | null>(cppLab);
+  const preferences = useDraft<Layout>(
+    "sandbox.layout",
+    defaults,
+    validLayout,
+    () => {
+      const split = legacy()?.split;
+      return split == null ? undefined : { ...defaults, split };
+    },
+  );
+  const { file, split, width } = preferences.value;
+  const [override, choose] = useState<Mode | null>(
+    exercise
+      ? "frontend"
+      : cppLab
+        ? "cpp"
+        : validMode(requested)
+          ? requested
+          : null,
+  );
+  const mode = override ?? preferences.value.mode;
+  function rememberSelection(mode: Mode, cppId: string | null) {
+    const exerciseId =
+      mode === "cpp" ? cppId : mode === "frontend" ? exercise : null;
+    void setPrefs({
+      lastSession:
+        "/sandbox?track=" +
+        mode +
+        (exerciseId ? "&exercise=" + exerciseId : ""),
+    });
+  }
+  function setMode(mode: Mode) {
+    rememberSelection(mode, selected);
+    choose(mode);
+    preferences.change((prev) => ({ ...prev, mode }), true);
+  }
+  const web = useDraft<Files>(
+    "sandbox.web." + (exercise ?? "free"),
+    exercise ? exercises[exercise].files : starter,
+    (v) => !!v && keys.every((k) => isSource((v as Files)[k])),
+    () => {
+      const old = legacy();
+      return exercise ? old?.labs?.[exercise] : old?.files;
+    },
+  );
+  const files = web.value;
+  const setFiles = web.change;
+  const cpp = useDraft(
+    "sandbox.cpp." + (selected ?? "free"),
+    { source: example, stdin: "" },
+    (v) => {
+      const c = v as { source: string; stdin: string } | null;
+      return (
+        !!c &&
+        isSource(c.source) &&
+        typeof c.stdin === "string" &&
+        c.stdin.length <= 8192
+      );
+    },
+    () => {
+      if (selected) return;
+      const old = legacy();
+      if (old?.source == null && old?.stdin == null) return;
+      return { source: old.source ?? example, stdin: old.stdin ?? "" };
+    },
+  );
+  const { source, stdin } = cpp.value;
+  function setSource(source: string) {
+    cpp.change((prev) => ({ ...prev, source }));
+  }
+  const shell = useDraft<string>(
+    "sandbox.devops",
+    'pwd\nls -la\nprintf "%s\\n" "$HOME"',
+    isSource,
+    () => legacy()?.devops,
+  );
+  const drafts = [preferences, web, cpp, shell];
+  const loaded = drafts.every((d) => d.ready);
   const [hint, setHint] = useState(0);
   const [checking, setChecking] = useState(false);
   const [report, setReport] = useState<string[] | null>(null);
-  const [mode, setMode] = useState<Mode>("frontend");
-  const [file, setFile] = useState<keyof Files>("index.html");
-  const [files, setFiles] = useState<Files>(starter);
-  const [source, setSource] = useState(example);
-  const [stdin, setStdin] = useState("");
-  const [devops, setDevops] = useState('pwd\nls -la\nprintf "%s\\n" "$HOME"');
-  const [loaded, setLoaded] = useState(false);
   const [preview, setPreview] = useState("");
   const [logs, setLogs] = useState<Log[]>([]);
   const [issues, setIssues] = useState<string[] | null>(null);
   const [run, setRun] = useState(false);
-  const [split, setSplit] = useState(50);
-  const [width, setWidth] = useState(0);
   const [full, setFull] = useState(false);
   const [runtime, setRuntime] = useState<Runtime | null>(null);
   const [result, setResult] = useState<Runtime | null>(null);
@@ -78,43 +187,6 @@ export default function Sandbox() {
   const render = (docs: Files, execution: boolean) =>
     makePreview(docs, previewToken(), execution);
   useEffect(() => {
-    const restore = setTimeout(() => {
-      const params = new URLSearchParams(location.search);
-      const lab = getExercise(params.get("exercise"));
-      setExercise(lab);
-      if (lab) setFiles(exercises[lab].files);
-      try {
-        const o = JSON.parse(
-          localStorage.getItem("dev-academy.sandbox.v1") || "null",
-        );
-        if (o && typeof o === "object") {
-          const drafts = lab ? o.labs?.[lab] : o.files;
-          if (drafts && keys.every((k) => typeof drafts[k] === "string"))
-            setFiles(
-              Object.fromEntries(keys.map((k) => [k, cap(drafts[k])])) as Files,
-            );
-          if (Number.isFinite(o.split) && o.split >= 30 && o.split <= 70)
-            setSplit(o.split);
-          if (typeof o.source === "string") setSource(cap(o.source));
-          if (typeof o.stdin === "string") setStdin(o.stdin.slice(0, 8192));
-          if (typeof o.devops === "string") setDevops(cap(o.devops));
-        }
-      } catch {
-        /* Tampered or unavailable storage must not block editing. */
-      }
-      const requested = lab
-        ? "frontend"
-        : ["sum-pair", "count-positive"].includes(params.get("exercise") ?? "")
-          ? "cpp"
-          : params.get("track");
-      if (
-        requested === "cpp" ||
-        requested === "frontend" ||
-        requested === "devops"
-      )
-        setMode(requested);
-      setLoaded(true);
-    }, 0);
     function onMessage(e: MessageEvent) {
       if (e.origin !== "null" || e.source !== frame.current?.contentWindow)
         return;
@@ -128,30 +200,9 @@ export default function Sandbox() {
     }
     window.addEventListener("message", onMessage);
     return () => {
-      clearTimeout(restore);
       window.removeEventListener("message", onMessage);
     };
   }, []);
-  useEffect(() => {
-    if (!loaded) return;
-    const id = setTimeout(() => {
-      try {
-        const previous =
-          JSON.parse(localStorage.getItem("dev-academy.sandbox.v1") || "{}") ||
-          {};
-        const draft = exercise
-          ? { ...previous, labs: { ...previous.labs, [exercise]: files } }
-          : { ...previous, files };
-        localStorage.setItem(
-          "dev-academy.sandbox.v1",
-          JSON.stringify({ ...draft, source, stdin, devops, split }),
-        );
-      } catch {
-        /* Storage is optional. */
-      }
-    }, 160);
-    return () => clearTimeout(id);
-  }, [files, source, stdin, devops, loaded, exercise, split]);
   useEffect(() => {
     if (!loaded || mode !== "frontend") return;
     const id = setTimeout(() => {
@@ -196,6 +247,7 @@ export default function Sandbox() {
     setLogs([]);
     setPreview(render(files, false));
   }
+  if (!loaded) return <SaveStatus drafts={drafts} />;
   return (
     <section className={css.shell} aria-label="Учебная песочница">
       <div role="tablist" aria-label="Среда разработки" className={css.tabs}>
@@ -239,6 +291,7 @@ export default function Sandbox() {
           </button>
         ))}
       </div>
+      <SaveStatus drafts={drafts} />
       <div
         role="tabpanel"
         id={`academy-panel-${mode}`}
@@ -326,7 +379,12 @@ export default function Sandbox() {
                 max={70}
                 step={5}
                 value={split}
-                onChange={(e) => setSplit(Number(e.target.value))}
+                onChange={(e) =>
+                  preferences.change({
+                    ...preferences.value,
+                    split: Number(e.target.value),
+                  })
+                }
               />{" "}
               <output>{split}%</output>
             </label>
@@ -346,7 +404,12 @@ export default function Sandbox() {
                       type="button"
                       aria-pressed={file === k}
                       key={k}
-                      onClick={() => setFile(k)}
+                      onClick={() =>
+                        preferences.change(
+                          { ...preferences.value, file: k },
+                          true,
+                        )
+                      }
                     >
                       {k}
                     </button>
@@ -431,13 +494,37 @@ export default function Sandbox() {
               </div>
               <div className={css.panel + " " + (full ? css.full : "")}>
                 <div className={css.actions}>
-                  <button type="button" onClick={() => setWidth(0)}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      preferences.change(
+                        { ...preferences.value, width: 0 },
+                        true,
+                      )
+                    }
+                  >
                     Компьютер
                   </button>
-                  <button type="button" onClick={() => setWidth(768)}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      preferences.change(
+                        { ...preferences.value, width: 768 },
+                        true,
+                      )
+                    }
+                  >
                     Планшет
                   </button>
-                  <button type="button" onClick={() => setWidth(390)}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      preferences.change(
+                        { ...preferences.value, width: 390 },
+                        true,
+                      )
+                    }
+                  >
                     Телефон
                   </button>
                   <button type="button" onClick={() => setFull((v) => !v)}>
@@ -451,9 +538,13 @@ export default function Sandbox() {
                       max={1920}
                       value={width}
                       onChange={(e) =>
-                        setWidth(
-                          Math.min(1920, Math.max(0, Number(e.target.value))),
-                        )
+                        preferences.change({
+                          ...preferences.value,
+                          width: Math.min(
+                            1920,
+                            Math.max(0, Number(e.target.value)),
+                          ),
+                        })
                       }
                     />
                   </label>
@@ -481,6 +572,12 @@ export default function Sandbox() {
           <>
             <CppLab
               source={source}
+              selected={selected}
+              onSelect={(id) => {
+                select(id);
+                rememberSelection("cpp", id);
+                setResult(null);
+              }}
               loadStarter={setSource}
               runnerReady={!!runtime?.available}
             />
@@ -506,7 +603,12 @@ export default function Sandbox() {
                   <textarea
                     rows={4}
                     value={stdin}
-                    onChange={(e) => setStdin(e.target.value.slice(0, 8192))}
+                    onChange={(e) =>
+                      cpp.change({
+                        source,
+                        stdin: e.target.value.slice(0, 8192),
+                      })
+                    }
                   />
                 </label>
                 <div className={css.actions}>
@@ -556,8 +658,8 @@ export default function Sandbox() {
               <Editor
                 key="devops"
                 language="shell"
-                value={devops}
-                onChange={(v) => setDevops(cap(v))}
+                value={shell.value}
+                onChange={(v) => shell.change(cap(v))}
               />
             </div>
             <DevOpsLab />

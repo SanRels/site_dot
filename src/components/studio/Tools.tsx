@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import MentorPanel from "@/components/mentor/MentorPanel";
+import { useDraft, SaveStatus } from "./Draft";
 import { Notebook } from "./Notebook";
 import { Restore } from "./Restore";
 import { api, reason, useAcademy } from "./Studio";
-import { Heading, lessons, MarkdownText } from "./Learning";
+import { Heading } from "./Learning";
 
 type Card = {
   id: string;
@@ -22,9 +23,17 @@ export function Notes() {
 }
 
 export function Review() {
+  const draft = useDraft("review.new", { front: "", back: "" }, (v) => {
+    const card = v as Partial<Card> | null;
+    return (
+      typeof card?.front === "string" &&
+      card.front.length <= 1000 &&
+      typeof card.back === "string" &&
+      card.back.length <= 5000
+    );
+  });
+  const { front, back } = draft.value;
   const [cards, list] = useState<Card[]>([]),
-    [front, ask] = useState(""),
-    [back, answer] = useState(""),
     [notice, info] = useState(""),
     [busy, wait] = useState(false);
   const [show, reveal] = useState(false),
@@ -53,8 +62,7 @@ export function Review() {
         ),
       );
       if ("front" in data) {
-        ask("");
-        answer("");
+        draft.change({ front: "", back: "" }, true);
         info("Карточка добавлена");
       } else
         info(
@@ -124,7 +132,8 @@ export function Review() {
         </section>
         <section className="panel stack">
           <h2>Новая карточка</h2>
-          <fieldset className="stack" disabled={busy}>
+          <SaveStatus drafts={[draft]} />
+          <fieldset className="stack" disabled={busy || !draft.ready}>
             <label>
               Вопрос
               <textarea
@@ -132,7 +141,7 @@ export function Review() {
                 rows={3}
                 value={front}
                 maxLength={1000}
-                onChange={(e) => ask(e.target.value)}
+                onChange={(e) => draft.change({ front: e.target.value, back })}
               />
             </label>
             <label>
@@ -142,7 +151,7 @@ export function Review() {
                 rows={5}
                 value={back}
                 maxLength={5000}
-                onChange={(e) => answer(e.target.value)}
+                onChange={(e) => draft.change({ front, back: e.target.value })}
               />
             </label>
             <button
@@ -268,145 +277,5 @@ export function Settings() {
 }
 
 export function Mentor() {
-  const query = useSearchParams();
-  const lesson = lessons.find(
-    (l) => l.lesson.id === query.get("lesson"),
-  )?.lesson;
-  const [models, list] = useState<string[] | null>(null),
-    [model, pick] = useState(""),
-    [message, ask] = useState(""),
-    [response, set] = useState(""),
-    [busy, wait] = useState(false);
-  const controller = useRef<AbortController | null>(null);
-  async function connect() {
-    try {
-      const status = await api<{ available: boolean; models: string[] }>(
-        "mentor",
-      );
-      list(status.models);
-      pick(status.models[0] ?? "");
-    } catch (e) {
-      list([]);
-      set(reason(e));
-    }
-  }
-  useEffect(() => {
-    const h = setTimeout(() => void connect(), 0);
-    return () => {
-      clearTimeout(h);
-      controller.current?.abort();
-    };
-  }, []);
-  async function send() {
-    const abort = new AbortController();
-    controller.current = abort;
-    wait(true);
-    set("");
-    try {
-      const res = await fetch("/api/mentor", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          message,
-          model,
-          context: lesson
-            ? [lesson.title, lesson.body, lesson.example?.code]
-                .join("\n")
-                .slice(0, 8000)
-            : "",
-        }),
-        signal: abort.signal,
-      });
-      if (!res.ok || !res.body)
-        throw Error((await res.json()).error || "Модель не ответила.");
-      const stream = res.body.pipeThrough(new TextDecoderStream()).getReader();
-      let text = "";
-      while (true) {
-        const { value, done } = await stream.read();
-        if (done) break;
-        text += value;
-        set(text);
-      }
-      if (!text) set("Модель вернула пустой ответ.");
-    } catch (e) {
-      set(abort.signal.aborted ? "Ответ остановлен." : reason(e));
-    } finally {
-      wait(false);
-      controller.current = null;
-    }
-  }
-  return (
-    <div className="stack article">
-      <Heading title="Локальный наставник">
-        Ответы Ollama не заменяют проверку кода. Личные заметки не передаются
-        модели.
-      </Heading>
-      <section className="panel stack">
-        {models === null ? (
-          <p>Проверяем подключение…</p>
-        ) : !models.length ? (
-          <>
-            <h2>Нет доступной модели</h2>
-            <p>
-              Запусти Ollama с установленной моделью на этом компьютере и
-              перезапусти академию с переменной <code>ACADEMY_OLLAMA=1</code>.
-              Уроки и задачи доступны и без неё.
-            </p>
-            <button className="btn" onClick={connect}>
-              Проверить подключение
-            </button>
-          </>
-        ) : (
-          <>
-            <div className="row">
-              {models.map((m) => (
-                <button
-                  key={m}
-                  className="btn"
-                  disabled={busy}
-                  aria-pressed={model === m}
-                  onClick={() => pick(m)}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-            {lesson && (
-              <p>
-                В запрос войдут материал и пример из урока «{lesson.title}».
-              </p>
-            )}
-            <label>
-              Вопрос или фрагмент кода
-              <textarea
-                rows={6}
-                className="field"
-                disabled={busy}
-                maxLength={3000}
-                value={message}
-                onChange={(e) => ask(e.target.value)}
-              />
-            </label>
-            {busy ? (
-              <button
-                className="btn"
-                onClick={() => controller.current?.abort()}
-              >
-                Остановить
-              </button>
-            ) : (
-              <button
-                className="btn primary"
-                disabled={!message.trim()}
-                onClick={send}
-              >
-                Спросить
-              </button>
-            )}
-          </>
-        )}
-        {response && <MarkdownText value={response} />}
-      </section>
-    </div>
-  );
+  return <MentorPanel />;
 }

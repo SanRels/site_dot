@@ -15,6 +15,7 @@ import {
   Repeat2,
   CheckCircle2,
 } from "lucide-react";
+import { findWork, workHref } from "@/content/manuals";
 import { tracks } from "@/content/catalog";
 import { useAcademy } from "@/components/studio/Studio";
 import styles from "./HomeHero.module.css";
@@ -69,8 +70,13 @@ export default function HomeHero() {
     unfinished.find(({ href }) => href === previous?.href) ??
     unfinished.find(({ track }) => track.id === currentTrack) ??
     unfinished[0];
-  const returning = Boolean(previous || attempts.length || finished);
-  const nextHref = loaded ? (next?.href ?? "/review") : "/learn";
+  const manual = findWork(settings.lastLesson);
+  const returning = Boolean(manual || previous || attempts.length || finished);
+  const nextHref = manual
+    ? workHref(manual)
+    : loaded && returning
+      ? (next?.href ?? "/review")
+      : "/manuals";
   const progress = index.length
     ? Math.min(
         unfinished.length ? 99 : 100,
@@ -79,7 +85,11 @@ export default function HomeHero() {
     : 0;
   const trackDone =
     next?.track.lessons.filter((l) => passed.has(l.id)).length ?? 0;
-  const Icon = next ? icons[next.track.id] : Repeat2;
+  const Icon = manual
+    ? icons[manual.track]
+    : next
+      ? icons[next.track.id]
+      : Repeat2;
   const [capable, setCapable] = useState(false);
   const [visible, setVisible] = useState(true);
   const [reduced, setReduced] = useState(false);
@@ -134,19 +144,19 @@ export default function HomeHero() {
         </p>
         <div className={styles.actions}>
           <Link className={styles.cta} href={nextHref}>
-            {next ? (
+            {next || manual ? (
               <Play aria-hidden size={15} fill="currentColor" />
             ) : (
               <Repeat2 aria-hidden size={17} />
             )}
-            {!next
+            {!next && !manual
               ? "Повторить материал"
               : returning
                 ? "Продолжить обучение"
                 : "Начать обучение"}
             <ArrowRight aria-hidden size={17} />
           </Link>
-          <Link className={styles.secondary} href="/learn">
+          <Link className={styles.secondary} href="/manuals">
             <Map aria-hidden size={18} />
             Карта обучения
           </Link>
@@ -194,20 +204,37 @@ export default function HomeHero() {
         <Link className={styles.widget} href={nextHref}>
           <h2>
             {loaded
-              ? !next
+              ? !next && !manual
                 ? "Повторение"
                 : returning
                   ? "Продолжить обучение"
-                  : "Первый урок"
+                  : "Программа обучения"
               : "Уроки"}
             <ArrowRight aria-hidden size={19} />
           </h2>
           {loaded ? (
             <div className={styles.lesson}>
-              <span className={styles.tile} data-track={next?.track.id}>
+              <span
+                className={styles.tile}
+                data-track={manual?.track ?? next?.track.id}
+              >
                 <Icon aria-hidden />
               </span>
-              {next ? (
+              {manual ? (
+                <div>
+                  <strong>{manual.title}</strong>
+                  <p>
+                    {manual.independent
+                      ? "Самостоятельный DevOps"
+                      : "Работа по методичке"}
+                  </p>
+                </div>
+              ) : !returning ? (
+                <div>
+                  <strong>Выбери дисциплину</strong>
+                  <p>Теория, пример и практика</p>
+                </div>
+              ) : next ? (
                 <div>
                   <strong>{next.track.title}</strong>
                   <p>
@@ -233,7 +260,7 @@ export default function HomeHero() {
         </Link>
         <Link className={styles.widget} href="/progress">
           <h2>
-            Мой прогресс
+            Мой прогресс · справочник
             <ArrowUpRight aria-hidden size={18} />
           </h2>
           <div className={styles.summary}>
@@ -268,7 +295,7 @@ export default function HomeHero() {
         </Link>
         <div className={styles.widget} id="directions">
           <h2>
-            <Link href="/learn">
+            <Link href="/manuals">
               Направления обучения
               <ArrowUpRight aria-hidden size={18} />
             </Link>
@@ -279,7 +306,7 @@ export default function HomeHero() {
               return (
                 <Link
                   key={id}
-                  href={"/learn/" + id}
+                  href={"/manuals/" + id}
                   data-track={id}
                   aria-label={title}
                 >

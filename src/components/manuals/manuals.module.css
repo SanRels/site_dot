@@ -1,0 +1,130 @@
+.root {
+  max-width: 90rem;
+  margin-inline: auto;
+}
+.top {
+  padding-inline-end: 3.2rem;
+  min-height: 2.8rem;
+}
+.root h1 {
+  font-size: clamp(1.95rem, 3.4vw, 3.45rem);
+}
+.track > div:first-child {
+  color: var(--tone);
+}
+.track h2 {
+  font-size: clamp(1.15rem, 1.65vw, 1.55rem);
+}
+.subjects {
+  margin-top: auto;
+}
+.subjects > div {
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.3rem;
+}
+.root small {
+  color: var(--muted);
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(19rem, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.columns article {
+  line-height: 1.75;
+}
+.columns ol {
+  margin: 0;
+}
+.columns textarea {
+  font:
+    0.95rem/1.6 ui-monospace,
+    monospace;
+}
+.prep {
+  border-radius: 1.2rem;
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--line));
+  background: color-mix(in srgb, var(--tone) 4%, var(--surface));
+}
+.prep summary {
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  font-weight: 720;
+  color: var(--tone);
+}
+.prep > div {
+  padding: 0 1.25rem 1.25rem;
+  gap: 1rem;
+}
+.cells {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 1.12rem;
+}
+.cells code {
+  padding: 0.55rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.cells code[data-target="true"] {
+  color: var(--tone);
+  border-color: currentColor;
+}
+@media (min-width: 1020px) and (min-height: 800px) {
+  .notebook {
+    position: sticky;
+    top: 1.5rem;
+    max-height: calc(100dvh - 3rem);
+    overflow: auto;
+    scroll-padding-block: 1.25rem;
+  }
+}
+@media (max-width: 1019px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.table th,
+.table td {
+  padding: 0.9rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.table th[scope="rowgroup"] {
+  background: var(--raised);
+}
+.table th[scope="row"] {
+  width: 35%;
+}
+.table td:last-child {
+  width: 19%;
+  font-size: 0.9rem;
+}
+@media (max-width: 720px) {
+  .table :is(td, th) {
+    padding: 0.8rem 0.35rem;
+  }
+  .table th[scope="row"] {
+    width: 44%;
+  }
+  .table :is(td, th):last-child {
+    width: 34%;
+  }
+  .table tr > :nth-child(2) {
+    display: none;
+  }
+}

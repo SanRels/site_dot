@@ -11,10 +11,12 @@ import {
   ReactNode,
 } from "react";
 import Link from "next/link";
+import { findWork, subjects, subjectHref } from "@/content/manuals";
 import { tracks } from "@/content/catalog";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BookOpen,
+  GraduationCap,
   House,
   PanelsTopLeft,
   TerminalSquare,
@@ -81,7 +83,7 @@ export function reason(e: unknown) {
 }
 const links = [
   { href: "/", title: "Главная", Icon: House },
-  { href: "/learn", title: "Обучение", Icon: BookOpen },
+  { href: "/manuals", title: "Обучение", Icon: GraduationCap },
   { href: "/practice", title: "Практика", Icon: PanelsTopLeft },
   { href: "/sandbox", title: "Песочница", Icon: TerminalSquare },
   { href: "/projects", title: "Проекты", Icon: Boxes },
@@ -89,12 +91,20 @@ const links = [
   { href: "/notes", title: "Заметки", Icon: NotebookPen },
   { href: "/review", title: "Карточки", Icon: Layers3 },
   { href: "/mentor", title: "Наставник", Icon: Sparkles },
+  { href: "/learn", title: "Справочник", Icon: BookOpen },
   { href: "/settings", title: "Настройки", Icon: Settings2 },
 ];
 // Only internal, known routes can be reopened. A settings import is not a
 // trusted navigation target; never pass arbitrary stored strings to the router.
 function restorable(route: unknown): route is string {
   if (typeof route !== "string" || route.length > 300) return false;
+  if (
+    route === "/manuals" ||
+    tracks.some((t) => route === "/manuals/" + t.id) ||
+    subjects.some((s) => route === subjectHref(s)) ||
+    findWork(route)
+  )
+    return true;
   if (
     tracks.some((t) =>
       t.lessons.some((l) => route === "/learn/" + t.id + "/" + l.id),
@@ -131,7 +141,7 @@ function Session() {
         : null;
     if (lastSession && lastSession !== settings.lastSession) {
       void setPrefs(
-        path.startsWith("/learn/")
+        path.startsWith("/learn/") || findWork(path)
           ? { lastSession, lastLesson: path }
           : { lastSession },
       );
@@ -148,7 +158,9 @@ export function Studio({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const focus =
     store.settings.focus === true &&
-    (path.startsWith("/learn/") || path === "/sandbox");
+    (path.startsWith("/learn/") ||
+      path.startsWith("/manuals/") ||
+      path === "/sandbox");
   const writes = useRef(Promise.resolve(true));
   const pending = useRef<Preferences>({});
   const sequence = useRef(0);
@@ -221,7 +233,8 @@ export function Studio({ children }: { children: ReactNode }) {
       p.scale === "large" ? "112.5%" : p.scale === "small" ? "93.75%" : "100%";
   }, [p.scale]);
   const selected = (href: string) =>
-    path === href || (href === "/learn" && path.startsWith("/learn/"));
+    path === href ||
+    ((href === "/learn" || href === "/manuals") && path.startsWith(href + "/"));
   const close = () => {
     setMenu(false);
   };
@@ -324,7 +337,10 @@ export function Studio({ children }: { children: ReactNode }) {
               </nav>
             )}
             <main tabIndex={-1} id="main">
-              {(focus || path.startsWith("/learn/") || path === "/sandbox") && (
+              {(focus ||
+                path.startsWith("/learn/") ||
+                path.startsWith("/manuals/") ||
+                path === "/sandbox") && (
                 <button
                   type="button"
                   className="tool focusTool"

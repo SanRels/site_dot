@@ -24,6 +24,12 @@ import HomeHero from "@/components/home/HomeHero";
 import VisualLab from "@/components/visuals/VisualLab";
 import Walkthrough from "@/components/visuals/Walkthroughs";
 import { api, reason, useAcademy } from "./Studio";
+import {
+  manualWorks,
+  subjects,
+  subjectHref,
+  workHref,
+} from "@/content/manuals";
 import { indexEntries, navigation, searchEntries } from "./search-index";
 export const lessons = tracks.flatMap((track) =>
   track.lessons.map((lesson) => ({
@@ -142,9 +148,13 @@ export function Dashboard({ coursesOnly = false }: { coursesOnly?: boolean }) {
   if (!coursesOnly) return <HomeHero />;
   return (
     <div className="stack">
-      <Heading title="Направления">
-        Начни с интересующей темы. Каждый маршрут можно пройти отдельно.
+      <Heading title="Справочник">
+        Уроки и задачи для самостоятельной практики. Прогресс справочника не
+        заменяет проверку работ по методичкам.
       </Heading>
+      <Link className="textlink" href="/manuals">
+        Программа обучения <ArrowRight aria-hidden size={17} />
+      </Link>
       <section id="directions" className="stack">
         <div className="row spread">
           <Continue />
@@ -986,6 +996,35 @@ export function Search() {
     () =>
       indexEntries([
         ...navigation,
+        {
+          href: "/manuals",
+          category: "Раздел",
+          title: "Программа обучения",
+          text: "методички лабораторные работы практические задания обучение",
+        },
+        ...subjects.map((s) => ({
+          href: subjectHref(s),
+          category: "Дисциплина",
+          title: s.title,
+          text: s.intro,
+        })),
+        ...manualWorks.map((w) => ({
+          href: workHref(w),
+          category: w.independent
+            ? "Самостоятельный DevOps"
+            : "Методички · " + names[w.track],
+          title: w.title,
+          text: [
+            w.source.label,
+            w.source.locator,
+            ...w.prerequisites,
+            w.theory,
+            w.task,
+            w.example.code,
+            ...w.questions,
+            ...w.criteria,
+          ].join(" "),
+        })),
         ...labs.map((l) => ({
           href: labHref(l),
           category: "Практика · " + names[l.track],

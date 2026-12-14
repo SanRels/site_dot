@@ -33,6 +33,8 @@ export default function CppLab({
   runnerReady: boolean;
 }) {
   const [exerciseList, setExerciseList] = useState<Exercise[]>([]);
+  const [listError, setListError] = useState(false);
+  const [loadAttempt, retryLoad] = useState(0);
 
   const exercise = exerciseList.find((e) => e.id === selected);
   const { result, notice, execute, clear, busy } =
@@ -44,17 +46,37 @@ export default function CppLab({
     const c = new AbortController();
     fetch("/api/cpp-exercise", { signal: c.signal, cache: "no-store" })
       .then(async (r) => {
-        if (!r.ok) return;
+        if (!r.ok) throw new Error("Список упражнений недоступен");
         const data = (await r.json()) as { exercises: Exercise[] };
         const list =
           data.exercises?.filter((e) =>
             cppIndex.some(({ id }) => id === e.id),
           ) ?? [];
-        setExerciseList(list);
+        if (!c.signal.aborted) {
+          setExerciseList(list);
+          setListError(false);
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!c.signal.aborted) setListError(true);
+      });
     return () => c.abort();
-  }, []);
+  }, [loadAttempt]);
+  if (listError && !exerciseList.length)
+    return (
+      <section className={css.panel}>
+        <p role="status">Не удалось загрузить список заданий C++.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setListError(false);
+            retryLoad((n) => n + 1);
+          }}
+        >
+          Загрузить задания ещё раз
+        </button>
+      </section>
+    );
   if (!exerciseList.length) return null;
   async function check() {
     if (!exercise || busy) return;

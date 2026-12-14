@@ -292,3 +292,12 @@
     color: #4a5269;
   }
 }
+@media (max-width: 1350px) {
+  :global([data-side="true"]) .lesson {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :global([data-side="true"]) .contents {
+    position: static;
+    order: -1;
+  }
+}

@@ -1,5 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
+import {
+  ChevronDown,
+  FileInput,
+  ListChecks,
+  RotateCw,
+  SquareCheckBig,
+} from "lucide-react";
 import { useAcademy } from "@/components/studio/Studio";
 import { useExecution, diagnostic } from "./useExecution";
 import { cppIndex } from "@/content/cpp-index";
@@ -25,7 +32,13 @@ export default function CppLab({
   source,
   loadStarter,
   runnerReady,
+  loadInput,
+  sourceIssue,
+  menuRef,
 }: {
+  loadInput: (sample: string) => void;
+  sourceIssue: string;
+  menuRef: RefObject<HTMLButtonElement | null>;
   selected: string | null;
   onSelect: (id: string | null) => void;
   source: string;
@@ -52,6 +65,8 @@ export default function CppLab({
           data.exercises?.filter((e) =>
             cppIndex.some(({ id }) => id === e.id),
           ) ?? [];
+        if (!list.length || (selected && !list.some((e) => e.id === selected)))
+          throw new Error("Список упражнений не получен");
         if (!c.signal.aborted) {
           setExerciseList(list);
           setListError(false);
@@ -61,25 +76,36 @@ export default function CppLab({
         if (!c.signal.aborted) setListError(true);
       });
     return () => c.abort();
-  }, [loadAttempt]);
-  if (listError && !exerciseList.length)
+  }, [loadAttempt, selected]);
+  function close() {
+    openMenu(false);
+    menuRef.current?.focus({ preventScroll: true });
+  }
+  if (listError || !exerciseList.length)
     return (
-      <section className={css.panel}>
-        <p role="status">Не удалось загрузить список заданий C++.</p>
-        <button
-          type="button"
-          onClick={() => {
-            setListError(false);
-            retryLoad((n) => n + 1);
-          }}
-        >
-          Загрузить задания ещё раз
-        </button>
+      <section className={css.panel + " " + css.labBrief}>
+        <div className={css.actions}>
+          <button
+            type="button"
+            ref={menuRef}
+            aria-disabled={!listError}
+            onClick={() => {
+              if (listError) {
+                setListError(false);
+                retryLoad((n) => n + 1);
+              }
+            }}
+          >
+            {listError ? "Загрузить задания ещё раз" : "Загружаю задания C++…"}
+          </button>
+          {listError && (
+            <p role="status">Не удалось загрузить список заданий C++.</p>
+          )}
+        </div>
       </section>
     );
-  if (!exerciseList.length) return null;
   async function check() {
-    if (!exercise || busy) return;
+    if (!exercise || busy || !runnerReady || sourceIssue) return;
     setSubmitted(source);
     const data = await execute({ exerciseId: exercise.id, source });
     if (data?.passed) await setPrefs({ ["lab_" + exercise.id]: true });
@@ -97,17 +123,28 @@ export default function CppLab({
     } as Record<string, string>
   )[result?.failed?.kind ?? ""];
   return (
-    <section className={css.panel}>
+    <section
+      className={css.panel + " " + css.labBrief}
+      onKeyDown={(e) => {
+        if (menu && e.key === "Escape") {
+          e.preventDefault();
+          close();
+        }
+      }}
+    >
       <div className={css.actions}>
         <button
           type="button"
+          ref={menuRef}
           aria-expanded={menu}
           aria-controls="cpp-exercises"
           onClick={() => openMenu(!menu)}
         >
-          Задания C++ · {exerciseList.length} {menu ? "▴" : "▾"}
+          <ListChecks size={17} aria-hidden />
+          Задания C++ · {exerciseList.length}
+          <ChevronDown size={16} aria-hidden />
         </button>
-        {!menu && <span>{exercise?.title ?? "Свободный код"}</span>}
+        {!menu && !selected && <span className={css.muted}>Свободный код</span>}
       </div>
       <div id="cpp-exercises" className={css.actions} hidden={!menu}>
         <button
@@ -116,7 +153,7 @@ export default function CppLab({
           aria-pressed={!selected}
           onClick={() => {
             clear();
-            openMenu(false);
+            close();
             onSelect(null);
           }}
         >
@@ -130,7 +167,7 @@ export default function CppLab({
             disabled={busy}
             onClick={() => {
               clear();
-              openMenu(false);
+              close();
               onSelect(e.id);
             }}
           >
@@ -154,6 +191,13 @@ export default function CppLab({
             <button
               type="button"
               disabled={busy}
+              onClick={() => loadInput(exercise.sample.input)}
+            >
+              <FileInput size={16} aria-hidden /> Подставить пример ввода
+            </button>
+            <button
+              type="button"
+              disabled={busy}
               onClick={() => {
                 if (
                   window.confirm(
@@ -166,13 +210,16 @@ export default function CppLab({
                 }
               }}
             >
+              <RotateCw size={16} aria-hidden />
               Загрузить стартовый код
             </button>
             <button
               type="button"
-              disabled={!runnerReady || busy}
+              disabled={!runnerReady || busy || !!sourceIssue}
+              className={css.primaryAction}
               onClick={() => void check()}
             >
+              <SquareCheckBig size={16} aria-hidden />
               {busy ? "Проверяю…" : "Проверить программу"}
             </button>
           </div>

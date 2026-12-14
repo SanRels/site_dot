@@ -1,14 +1,17 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import {
+  History,
+  FileSearch,
+  Lightbulb,
+  RotateCcw,
+  Terminal,
+} from "lucide-react";
+import { Environment, useRuntimeStatus } from "./Environment";
 import { SaveStatus, useDraft } from "../studio/Draft";
 import { useAcademy } from "@/components/studio/Studio";
 import { useExecution } from "./useExecution";
 import css from "./sandbox.module.css";
-type Status = {
-  devopsAvailable: boolean;
-  devopsReason?: string;
-  devopsCommands?: string[];
-};
 type Result = {
   available: boolean;
   stdout?: string;
@@ -22,7 +25,9 @@ type Result = {
 
 export default function DevOpsLab() {
   const { setPrefs } = useAcademy();
-  const [status, setStatus] = useState<Status | null>(null);
+  const probe = useRuntimeStatus();
+  const status = probe.status;
+  const input = useRef<HTMLInputElement>(null);
   const { result, notice, busy, execute, clear } =
     useExecution<Result>("/api/runtime");
   const lab = useDraft(
@@ -43,22 +48,6 @@ export default function DevOpsLab() {
   const { draft, history } = lab.value;
 
   const [hint, setHint] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/runtime", { signal: controller.signal, cache: "no-store" })
-      .then(async (r) => {
-        if (!r.ok) throw Error();
-        setStatus((await r.json()) as Status);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setStatus({
-            devopsAvailable: false,
-            devopsReason: "Исполнитель недоступен.",
-          });
-      });
-    return () => controller.abort();
-  }, []);
   async function send(command: string) {
     if (
       !status?.devopsAvailable ||
@@ -75,7 +64,12 @@ export default function DevOpsLab() {
     }
   }
   return (
-    <section className={css.panel}>
+    <section className={css.panel + " " + css.operations}>
+      <div className={css.viewTitle}>
+        <FileSearch size={18} aria-hidden />
+        <strong>Контейнерная практика</strong>
+        <span>service.log</span>
+      </div>
       <h2>Лаборатория: разбор журнала службы</h2>
       <p>
         Посмотри журнал, найди строки с ошибками и отсортируй список инцидентов.
@@ -86,12 +80,18 @@ export default function DevOpsLab() {
         оболочка. Каждая попытка повторяет историю в новом контейнере.
       </p>
       <div className={css.actions}>
-        <button type="button" onClick={() => setHint((x) => !x)}>
+        <button
+          type="button"
+          aria-expanded={hint}
+          aria-controls="incident-hint"
+          onClick={() => setHint((x) => !x)}
+        >
+          <Lightbulb size={16} aria-hidden />
           {hint ? "Скрыть подсказку" : "Подсказка"}
         </button>
         <button
           type="button"
-          disabled={busy || !history.length}
+          disabled={busy || !lab.ready || (!history.length && !draft)}
           onClick={() => {
             if (!confirm("Сбросить историю команд и черновик лаборатории?"))
               return;
@@ -99,26 +99,29 @@ export default function DevOpsLab() {
             clear();
           }}
         >
-          Сбросить лабораторию
+          <RotateCcw size={16} aria-hidden /> Сбросить лабораторию
         </button>
       </div>
-      {hint && (
-        <p>
-          Начни с <code>ls</code>, затем попробуй{" "}
-          <code>grep ERROR service.log</code>. Команда <code>write report</code>{" "}
-          записывает отсортированный отчёт для <code>check</code>.
-        </p>
-      )}
-      <div aria-live="polite">
-        {!status
-          ? "Проверяю доступность…"
-          : status.devopsAvailable
-            ? "Исполнитель подключён."
-            : status.devopsReason ||
-              "Не настроен безопасный исполнитель. Команды не выполняются."}
+      <p className={css.callout} id="incident-hint" hidden={!hint}>
+        Начни с <code>ls</code>, затем попробуй{" "}
+        <code>grep ERROR service.log</code>. Команда <code>write report</code>{" "}
+        записывает отсортированный отчёт для <code>check</code>.
+      </p>
+      <Environment probe={probe} mode="devops" />
+      <div className={css.output}>
+        <strong className={css.outputHeader}>
+          <History size={16} aria-hidden />
+          История команд <span>{history.length} / 20</span>
+        </strong>
+        {history.length ? (
+          <pre>{history.join("\n")}</pre>
+        ) : (
+          <p className={css.muted}>
+            Команд пока нет. Здесь появятся команды, принятые исполнителем.
+          </p>
+        )}
+        <SaveStatus drafts={[lab]} />
       </div>
-      <SaveStatus drafts={[lab]} />
-      {history.length > 0 && <pre>{history.join("\n")}</pre>}
       {status?.devopsAvailable && (
         <>
           <form
@@ -132,6 +135,8 @@ export default function DevOpsLab() {
               Команда{" "}
               <input
                 type="text"
+                ref={input}
+                placeholder="Выбери команду ниже"
                 list="academy-devops-commands"
                 value={draft}
                 maxLength={70}
@@ -146,16 +151,44 @@ export default function DevOpsLab() {
             </datalist>
             <button
               type="submit"
+              className={css.primaryAction}
               disabled={
                 busy ||
                 history.length >= 20 ||
                 !status.devopsCommands?.includes(draft.trim())
               }
             >
-              Выполнить
+              <Terminal size={16} aria-hidden /> Выполнить
             </button>
           </form>
-          <p>Команды: {status.devopsCommands?.join(" · ")}</p>
+          <p className={css.muted}>
+            Выбор команды меняет только строку ввода. Для запуска нажми
+            «Выполнить».
+          </p>
+          <div
+            className={css.actions}
+            role="group"
+            aria-label="Разрешённые команды"
+          >
+            {status.devopsCommands?.map((cmd) => (
+              <button
+                type="button"
+                key={cmd}
+                disabled={busy || !lab.ready || history.length >= 20}
+                onClick={() => {
+                  lab.change({ history, draft: cmd });
+                  input.current?.focus();
+                }}
+              >
+                <code>{cmd}</code>
+              </button>
+            ))}
+          </div>
+          {draft.trim() && !status.devopsCommands?.includes(draft.trim()) && (
+            <p role="status">
+              Этой команды нет в списке. Выбери одну из разрешённых выше.
+            </p>
+          )}
           {history.length >= 20 && (
             <p>
               Достигнут лимит истории. Сбрось лабораторию для новой попытки.
@@ -168,7 +201,11 @@ export default function DevOpsLab() {
           Запросить остановку
         </button>
       )}
-      <p aria-live="polite">{notice}</p>
+      {notice && (
+        <p role="alert" className={css.callout}>
+          {notice}
+        </p>
+      )}
       {result && (
         <div aria-live="polite">
           {result.available ? (

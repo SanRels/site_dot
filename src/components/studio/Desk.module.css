@@ -1,0 +1,1083 @@
+/* Изолированные рабочие поверхности. Геометрию определяют существующие токены студии. */
+.space {
+  --room: min(var(--gap), 1.45rem);
+  --paper: color-mix(in srgb, var(--surface) 92%, var(--tone));
+  --rule: color-mix(in srgb, var(--line) 75%, var(--tone));
+  --focus: color-mix(in srgb, var(--tone) 10%, transparent);
+  gap: var(--room);
+  width: 100%;
+  margin-inline: auto;
+  min-width: 0;
+}
+.space :is(kbd, .find kbd) {
+  font:
+    650 0.82em/1.5 ui-monospace,
+    monospace;
+  border: 1px solid var(--line);
+  padding: 0.08rem 0.4rem;
+  border-radius: 0.4rem;
+  background: var(--raised);
+  white-space: nowrap;
+}
+.title {
+  display: flex;
+  position: relative;
+  align-items: center;
+  isolation: isolate;
+  gap: clamp(0.85rem, 2vw, 1.45rem);
+  padding-block: 0.6rem 1rem;
+}
+.title :global(.heading) {
+  max-width: min(64rem, 72%);
+  padding: 0;
+}
+.title :global(.kicker) {
+  font-size: 0.76rem;
+  letter-spacing: 0.14em;
+  margin-bottom: 0.33rem;
+}
+.title h1 {
+  font-size: clamp(2rem, 3.3vw, 3.15rem);
+  letter-spacing: -0.046em;
+}
+.title :global(.heading) p {
+  font-size: 1rem;
+  margin-top: 0.5rem;
+  max-width: 72ch;
+}
+.badge {
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  width: 4.2rem;
+  aspect-ratio: 1;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--tone) 18%, var(--surface)),
+    var(--surface)
+  );
+  border: 1px solid color-mix(in srgb, var(--tone) 23%, var(--line));
+  color: var(--tone);
+  border-radius: 1.28rem;
+  box-shadow:
+    inset 0 1px 0 #ffffff17,
+    var(--shadow);
+  flex: none;
+}
+.wave {
+  width: 27%;
+  max-width: 27rem;
+  height: 100%;
+  position: absolute;
+  right: 0;
+  top: 0;
+  color: var(--tone);
+  opacity: 0.37;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 35%,
+    black 70%,
+    transparent
+  );
+  z-index: -1;
+}
+.space :global(.panel) {
+  box-shadow:
+    inset 0 1px 0 #ffffff09,
+    var(--shadow);
+  padding: min(var(--pad), 1.6rem);
+}
+.space h2 {
+  font-size: clamp(1.3rem, 1.8vw, 1.6rem);
+}
+.space :is(h2, h3) > svg,
+.notes aside button[aria-pressed] > svg {
+  color: var(--tone);
+  flex: none;
+}
+.space
+  :global(.panel)
+  :is(input, textarea):not([type="checkbox"], [type="radio"], [type="file"]) {
+  background: color-mix(in srgb, var(--bg) 65%, var(--surface));
+}
+.space :global(.panel) :is(label, legend) {
+  font-size: 0.94rem;
+}
+.space :global(.panel) :is(input, textarea) {
+  font-size: 1rem;
+}
+.space :global(.panel) :global(.checkline) {
+  cursor: pointer;
+}
+.space :global(.panel) :global(.btn) {
+  max-width: 100%;
+}
+.space [role="status"]:empty {
+  margin: 0;
+  display: block;
+  min-height: 0;
+}
+.space :is(.find, .format, .swatch) {
+  min-width: 0;
+}
+.space :where(a, button, summary, input, textarea):focus-visible {
+  outline-offset: 3px;
+}
+.space summary {
+  cursor: pointer;
+}
+.space [role="alert"] {
+  border-left: 3px solid var(--amber);
+  padding: 0.75rem 1rem;
+  background: color-mix(in srgb, var(--amber) 7%, var(--surface));
+  border-radius: 0.5rem;
+}
+/* Письмо и чтение рядом, без сжатия области редактирования на узком экране. */
+.notes :global(.deskGrid) {
+  grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr);
+  gap: var(--room);
+}
+.notes :global(.deskGrid) > aside {
+  padding: 1rem;
+  gap: 0.8rem;
+}
+.notes aside h2,
+.paper h2 {
+  font-size: 1.15rem;
+}
+.notes aside h2 small,
+.paper small,
+.notes aside > p {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.notes aside :global(.primary) {
+  justify-content: center;
+  border-radius: 0.85rem;
+}
+.notes aside button[aria-pressed] {
+  padding: 0.78rem 0.75rem;
+  align-items: flex-start;
+}
+.notes aside button[aria-pressed] svg {
+  margin-top: 0.1rem;
+}
+.notes aside button[aria-pressed="false"]:not(:hover) {
+  background: transparent;
+  border-color: transparent;
+}
+.paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: var(--room);
+  min-width: 0;
+}
+.paper > a {
+  grid-column: 1/-1;
+}
+.paper fieldset {
+  margin: 0;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+.paper fieldset textarea {
+  min-height: clamp(17rem, 33dvh, 32rem);
+  font-family: ui-monospace, monospace;
+  line-height: 1.72;
+}
+.paper fieldset > label {
+  font-weight: 680;
+}
+.paper fieldset > label > :is(input, textarea) {
+  font-weight: 500;
+}
+.format {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  flex-wrap: wrap;
+}
+.format button {
+  width: 2.35rem;
+  height: 2.35rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.65rem;
+  background: var(--surface);
+}
+.format button:hover {
+  background: var(--focus);
+  color: var(--tone);
+}
+.format small {
+  padding-right: 0.4rem;
+  font-size: 0.8rem;
+}
+.preview {
+  border-top: 2px solid var(--rule);
+  min-width: 0;
+  background:
+    linear-gradient(175deg, var(--paper), transparent 14rem), var(--glass);
+}
+.preview > h2 {
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid var(--line);
+}
+.preview pre {
+  max-width: 100%;
+  overflow: auto;
+}
+.empty {
+  padding-block: 1.5rem;
+  color: var(--muted);
+  max-width: 55ch;
+}
+.empty dl {
+  margin-top: 1.5rem;
+}
+.empty dt,
+.empty dd {
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.empty dt {
+  color: var(--tone);
+}
+.empty dd {
+  color: var(--ink);
+}
+@media (min-width: 480px) {
+  .empty dl {
+    display: grid;
+    grid-template-columns: minmax(6rem, 1fr) minmax(0, 1.4fr);
+    gap: 0 0.6rem;
+  }
+}
+/* Интервальные повторения */
+.review {
+  max-width: 91rem;
+}
+.review :global(.duo) {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--room);
+}
+.review .deck {
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  background:
+    radial-gradient(
+      ellipse at 90% 0%,
+      color-mix(in srgb, var(--tone) 14%, transparent),
+      transparent 62%
+    ),
+    var(--surface);
+  min-height: 20rem;
+  justify-content: center;
+  border-color: var(--rule);
+  position: relative;
+  isolation: isolate;
+}
+.deck:before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background-image: radial-gradient(var(--rule) 0.8px, transparent 1px);
+  background-size: 13px 13px;
+  mask-image: radial-gradient(ellipse at 100% 0%, #000, transparent 52%);
+  z-index: -1;
+}
+.deck .question {
+  font-size: clamp(1.3rem, 2.1vw, 1.85rem);
+  white-space: pre-wrap;
+  line-height: 1.4;
+  max-width: 42ch;
+}
+.deck p {
+  max-width: 58ch;
+  line-height: 1.72;
+}
+.deck [aria-label="Ответ на карточку"] {
+  animation: open 0.24s ease-out;
+}
+.schedule {
+  padding: 1.1rem 1.4rem;
+  border-inline-start: 2px solid var(--rule);
+}
+.schedule h3 {
+  font-size: 1.04rem;
+}
+.schedule ol {
+  margin-bottom: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.schedule li::marker {
+  font-weight: 750;
+  color: var(--tone);
+}
+.review fieldset {
+  gap: 1rem;
+}
+.review :global(.duo) > section {
+  background: var(--glass);
+}
+/* Настройки и локальная модель */
+.prefs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--room);
+  align-items: start;
+}
+.prefs > section > h2 {
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid var(--line);
+}
+.prefs :is(button, a) {
+  overflow-wrap: anywhere;
+}
+.prefs > section p {
+  font-size: 0.93rem;
+  line-height: 1.67;
+}
+.prefs fieldset {
+  max-width: 100%;
+}
+.prefs input[type="file"] {
+  min-width: 0;
+}
+.prefs input[type="file"]::file-selector-button {
+  color: var(--ink);
+  background: var(--raised);
+  border-radius: 0.65rem;
+  border: 1px solid var(--line);
+  padding: 0.65rem;
+  cursor: pointer;
+  margin-right: 0.65rem;
+}
+.swatch {
+  height: 1rem;
+  width: 1rem;
+  flex: none;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px var(--line),
+    inset 0 1px 3px #ffffff42;
+  background: var(--purple);
+}
+.swatch[data-color="cyan"] {
+  background: var(--ice);
+}
+.swatch[data-color="amber"] {
+  background: var(--amber);
+}
+.sample {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  overflow: hidden;
+}
+.sample figcaption {
+  padding: 0.65rem 1rem;
+  color: var(--muted);
+  background: var(--raised);
+  font-size: 0.82rem;
+}
+.sample pre {
+  padding: 1.2rem 0.95rem;
+  background: #1e1e1e;
+  color: #ddd;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sample b {
+  color: #81bdea;
+}
+.sample i {
+  color: #eab692;
+  font-style: normal;
+}
+.sample[data-color="vs"] pre {
+  background: #fff;
+  color: #16161a;
+}
+.sample[data-color="vs"] b {
+  color: #243db1;
+}
+.sample[data-color="vs"] i {
+  color: #822600;
+}
+.sample[data-color="hc-black"] pre {
+  background: #000;
+  color: white;
+}
+.sample[data-color="hc-black"] b {
+  color: #62f9ff;
+}
+.sample[data-color="hc-black"] i {
+  color: #fbfb77;
+}
+
+/* Поиск и практикум: действия над результатами остаются на виду. */
+.search {
+  max-width: 96rem;
+}
+.find {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.65rem 1.15rem;
+  min-height: 3.75rem;
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  border-radius: 1.15rem;
+  color: var(--tone);
+}
+.find:focus-within {
+  outline: 3px solid var(--tone);
+  outline-offset: 3px;
+}
+.find > svg,
+.find > button {
+  flex: none;
+}
+.find input:global(.field) {
+  flex: 1;
+  padding: 0.45rem 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  font-size: 1.1rem;
+  background: transparent;
+  color: var(--ink);
+}
+.find input:focus-visible {
+  outline: none;
+}
+.find kbd {
+  color: var(--muted);
+}
+.scopes,
+.ideas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.scopes button span {
+  font-size: 0.77rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.4rem;
+  background: var(--raised);
+  font-variant-numeric: tabular-nums;
+}
+.ideas {
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+.ideas button {
+  padding: 0.35rem 0.7rem;
+  color: var(--tone);
+  font-weight: 680;
+  background: var(--focus);
+  border-radius: 0.5rem;
+}
+.ideas button:hover {
+  text-decoration: underline;
+}
+.search > [role="status"] {
+  font-weight: 650;
+}
+.results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 0.8rem;
+}
+.results a:global(.unit) {
+  padding: 1.2rem;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  transition:
+    transform 0.19s,
+    border-color 0.2s,
+    background 0.2s;
+}
+.results a[data-kind="personal"] {
+  --tone: var(--amber);
+}
+.results a[data-kind="manual"],
+.results a[data-kind="practice"] {
+  --tone: var(--ice);
+}
+.results a:hover,
+.projectMenu a:hover,
+.metric:hover,
+.breakdown a:hover {
+  background: var(--raised);
+  border-color: var(--tone);
+  transform: translateY(-2px);
+}
+.results a > svg:first-child {
+  color: var(--tone);
+}
+.results a > span {
+  min-width: 0;
+}
+.results strong {
+  display: block;
+  margin-top: 0.18rem;
+}
+.results :global(.kicker) {
+  font-size: 0.7rem;
+  line-height: 1.4;
+  display: block;
+}
+.results a:only-child {
+  max-width: 50rem;
+}
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(17rem, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 1.15rem;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  border-radius: var(--radius);
+}
+.filters > div:last-child {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.filters > div:first-child :global(.btn) {
+  border-radius: 0.85rem;
+}
+.filters > div:last-child :global(.btn) {
+  font-size: 0.88rem;
+  padding: 0.55rem 0.9rem;
+}
+.filters > div:last-child button[aria-pressed="false"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.filters > div:last-child button[aria-pressed="false"]:hover {
+  background: var(--focus);
+  color: var(--ink);
+}
+.filters .find {
+  padding: 0.4rem 0.8rem;
+  min-height: 2.9rem;
+  border-radius: 0.85rem;
+}
+.filters .find input:global(.field) {
+  font-size: 1rem;
+}
+.space [data-grouped-labs] {
+  container-type: inline-size;
+}
+.space [data-grouped-labs] > p {
+  font-size: 0.95rem;
+  max-width: 90ch;
+}
+.space [data-lab-groups] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.space [data-lab-group] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 1.1rem;
+  background:
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--tone) 6%, transparent),
+      transparent 14rem
+    ),
+    var(--surface);
+}
+.space [data-lab-group] h4 {
+  margin: 0 0 0.4rem;
+  color: var(--tone);
+  font-size: 1.12rem;
+}
+.space [data-lab-group] h4 > span {
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+.space [data-lab-group] > small {
+  color: var(--muted);
+  margin-bottom: 0.75rem;
+  line-height: 1.5;
+}
+.space [data-lab-group] :global(.labLink) {
+  padding: 0.84rem 0.12rem;
+  font-size: 0.94rem;
+  min-width: 0;
+}
+.space [data-lab-group] :global(.labLink) strong {
+  font-weight: 650;
+}
+.space [data-lab-group] summary {
+  color: var(--muted);
+  padding-block: 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.space [data-lab-group] summary:hover {
+  color: var(--ink);
+}
+.space [data-lab-group] > :global(.textlink) {
+  margin-top: 0.7rem;
+  max-width: 100%;
+}
+.practice [id="terminal-labs"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2rem;
+}
+.practice [id="terminal-labs"] > :is(h2, p) {
+  grid-column: 1/-1;
+}
+.practice [id="terminal-labs"] > div {
+  gap: 0.6rem;
+  justify-content: space-between;
+}
+.practice [id="terminal-labs"] h3 {
+  font-size: 1.05rem;
+}
+.practice [id="terminal-labs"] :global(.codebox) {
+  padding: 1rem;
+}
+.tasks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.75rem;
+}
+.tasks > div:global(.unit) {
+  border-top: 1px solid var(--line);
+  align-items: flex-start;
+}
+.tasks > div:global(.unit):first-child {
+  border-top: 0;
+}
+.tasks h3 {
+  font-size: 1.08rem;
+}
+.tasks :global(.tool) {
+  flex: none;
+}
+.tasks a:hover h3 {
+  color: var(--tone);
+}
+/* Отдельный масштаб для разных видов прогресса. */
+.metrics,
+.breakdown,
+.history {
+  display: grid;
+  gap: var(--room);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.metric,
+.breakdown a {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--glass);
+  transition:
+    border-color 0.18s,
+    transform 0.2s,
+    background-color 0.18s;
+}
+.metric {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.2rem;
+  background:
+    linear-gradient(
+      140deg,
+      color-mix(in srgb, var(--tone) 8%, transparent),
+      transparent
+    ),
+    var(--surface);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.metric:nth-child(2) {
+  --tone: var(--ice);
+}
+.metric:nth-child(3) {
+  --tone: var(--amber);
+}
+.metric strong {
+  font-size: 1.85rem;
+  line-height: 1.22;
+  color: var(--ink);
+}
+.metric > svg {
+  align-self: flex-start;
+  flex: none;
+}
+.metric > div > div {
+  font-size: 0.94rem;
+  font-weight: 650;
+}
+.ring {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  aspect-ratio: 1;
+  color: var(--tone);
+  flex: none;
+}
+.ring svg {
+  grid-area: 1/1;
+}
+.ring svg:first-child {
+  width: 100%;
+  height: auto;
+}
+.breakdown a {
+  padding: 1.3rem;
+  display: grid;
+  align-content: space-between;
+  gap: 0.95rem;
+}
+.breakdown span {
+  font-weight: 710;
+}
+.breakdown svg {
+  color: var(--tone);
+}
+.history {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: start;
+}
+.history > div {
+  gap: var(--room);
+}
+.history > div > h2 {
+  font-size: 1.3rem;
+}
+.progress [data-lab-groups] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.progress [data-lab-group] {
+  padding: 1rem;
+}
+.progress [data-lab-group] :global(.labLink) {
+  padding: 0.67rem 0;
+}
+.progress .history :global(.unit) {
+  flex-wrap: wrap;
+}
+/* Мастерская: навигация не исчезает по мере погружения в проект. */
+.workshop {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+  gap: var(--room);
+  align-items: start;
+}
+.projectMenu {
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: var(--glass);
+  border-radius: 1.15rem;
+  border: 1px solid var(--line);
+  padding: 0.85rem;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+.projectMenu h2 {
+  padding: 0.55rem 0.75rem 0.85rem;
+  font-size: 1.15rem;
+  border-bottom: 1px solid var(--line);
+}
+.projectMenu a {
+  display: flex;
+  gap: 0.68rem;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 0.9rem;
+  padding: 0.78rem 0.75rem;
+  font-weight: 670;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.projectMenu svg {
+  color: var(--tone);
+  flex: none;
+}
+.projectMenu small {
+  color: var(--muted);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.workshop > :global(.projectGrid) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--room);
+}
+.projects article:global(.panel) {
+  background:
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--tone) 8%, transparent),
+      transparent 16rem
+    ),
+    var(--surface);
+  gap: 0.9rem;
+}
+.projects article:target {
+  border-color: var(--tone);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.projects article h3 {
+  font-size: 1.08rem;
+}
+.projects article > h3 {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  margin-top: 0.2rem;
+}
+.projects article > h2 {
+  font-size: 1.52rem;
+}
+.projects article > details > summary {
+  color: var(--tone);
+  font-size: 0.92rem;
+  font-weight: 680;
+}
+.projects article > ul {
+  font-size: 0.93rem;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.projects article > ul li::marker {
+  color: var(--tone);
+}
+.projects article > button[aria-expanded="true"] {
+  border-color: var(--tone);
+}
+.projects article :global(.checkline):has(:checked) {
+  color: var(--good);
+}
+.projects article :global(.checkline) {
+  align-items: flex-start;
+  line-height: 1.55;
+}
+.steps {
+  display: flex;
+  gap: 0.26rem;
+  flex-wrap: wrap;
+}
+.steps > span {
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--surface));
+  background: var(--raised);
+  width: 1rem;
+  height: 0.47rem;
+  border-radius: 0.23rem;
+}
+.steps > span[data-checked="true"] {
+  background: var(--tone);
+}
+.library :global(.courseGrid),
+.map :global(.duo) {
+  gap: var(--room);
+}
+.map :global(.road) > a:hover {
+  background: var(--focus);
+}
+.map :global(.road) > a {
+  padding-inline: 0.75rem;
+  border-radius: 0.85rem;
+}
+@keyframes open {
+  from {
+    transform: translateY(4px);
+    opacity: 0.25;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (min-width: 851px) {
+  .tasks > div:global(.unit):nth-child(2) {
+    border-top: 0;
+  }
+}
+@media (min-width: 1650px) {
+  .progress [data-lab-groups] [data-lab-group] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1rem;
+    align-items: start;
+  }
+  .progress [data-lab-group] > :is(h4, small, details) {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 1450px) {
+  .prefs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .prefs > section:last-child {
+    grid-column: 1/-1;
+  }
+  .prefs > section:last-child p {
+    max-width: 85ch;
+  }
+  .paper {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workshop {
+    grid-template-columns: minmax(14rem, 17rem) minmax(0, 1fr);
+  }
+  .projects .workshop > :global(.projectGrid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1170px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metrics,
+  .breakdown {
+    gap: 0.8rem;
+  }
+  .metric {
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+  .ring {
+    width: 3.25rem;
+  }
+  .metric > svg {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .wave {
+    display: none;
+  }
+  .title :global(.heading) {
+    max-width: 100%;
+  }
+  .title {
+    align-items: flex-start;
+    padding: 0;
+    gap: 0.8rem;
+  }
+  .badge {
+    width: 3rem;
+    border-radius: 1rem;
+  }
+  .badge svg {
+    width: 1.5rem;
+  }
+  .prefs,
+  .review :global(.duo),
+  .notes :global(.deskGrid),
+  .workshop,
+  .history,
+  .practice [id="terminal-labs"],
+  .tasks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metrics,
+  .breakdown {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metric {
+    padding: 0.9rem 1.1rem;
+  }
+  .metric > svg {
+    display: block;
+  }
+  .projectMenu {
+    position: static;
+    max-height: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.15rem;
+  }
+  .projectMenu h2 {
+    grid-column: 1/-1;
+  }
+  .projectMenu a {
+    padding: 0.55rem 0.5rem;
+  }
+  .notes :global(.deskGrid) > aside {
+    max-height: 20rem;
+  }
+  .deck {
+    min-height: 0;
+  }
+  .schedule {
+    padding: 0.4rem 0.9rem;
+  }
+}
+@media (max-width: 540px) {
+  .badge,
+  .find kbd {
+    display: none;
+  }
+  .scopes button:global(.btn),
+  .filters button:global(.btn) {
+    padding: 0.6rem 0.75rem;
+    font-size: 0.86rem;
+  }
+  .scopes {
+    gap: 0.5rem;
+  }
+  .title :global(.heading) p {
+    font-size: 0.94rem;
+    line-height: 1.6;
+  }
+  .results :global(.unit) {
+    gap: 0.8rem;
+  }
+  .space :global(.panel) {
+    padding: 1rem;
+  }
+  .filters {
+    padding: 0.85rem;
+  }
+  .format small {
+    display: none;
+  }
+  .space [data-lab-group] {
+    padding: 0.95rem;
+  }
+  .space [data-lab-group] a {
+    font-size: 0.9rem;
+  }
+  .empty dl {
+    display: block;
+  }
+  .empty dd {
+    border: 0;
+    padding: 0 0 0.7rem;
+  }
+}
+.settings {
+  max-width: 108rem;
+}

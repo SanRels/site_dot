@@ -17,10 +17,11 @@ export default function Editor({ value, language, onChange }: Props) {
   const theme =
     settings.editorTheme === "vs" || settings.editorTheme === "hc-black"
       ? settings.editorTheme
-      : "vs-dark";
+      : "academy-night";
   const appearance = useRef({ fontSize, theme });
   const setTheme = useRef<typeof editor.setTheme | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const fallback = useRef<HTMLTextAreaElement>(null);
   const instance = useRef<editor.IStandaloneCodeEditor | null>(null);
   const swap = useRef<((lang: string, value: string) => void) | null>(null);
   const selected = useRef(language);
@@ -80,6 +81,22 @@ export default function Editor({ value, language, onChange }: Props) {
             );
           },
         };
+        api.editor.defineTheme("academy-night", {
+          base: "vs-dark",
+          inherit: true,
+          rules: [],
+          colors: {
+            "editor.background": "#0E1320",
+            "editor.foreground": "#E3E9F9",
+            "editorLineNumber.foreground": "#8996B7",
+            "editorLineNumber.activeForeground": "#AFDEFD",
+            "editor.lineHighlightBackground": "#192338",
+            "editor.selectionBackground": "#344D79",
+            "editorCursor.foreground": "#95DEF8",
+            "editorIndentGuide.background1": "#253047",
+            "editorIndentGuide.activeBackground1": "#4A5778",
+          },
+        });
         setTheme.current = api.editor.setTheme;
         let currentLanguage = selected.current;
         let switching = false;
@@ -97,6 +114,7 @@ export default function Editor({ value, language, onChange }: Props) {
           automaticLayout: true,
           minimap: { enabled: false },
           fontSize: appearance.current.fontSize,
+          lineHeight: Math.round(appearance.current.fontSize * 1.6),
           wordWrap: "on",
           scrollBeyondLastLine: false,
           ariaLabel: "Редактор кода",
@@ -127,6 +145,24 @@ export default function Editor({ value, language, onChange }: Props) {
           const v = instance.current?.getValue();
           if (v !== undefined) change.current(v);
         });
+        // Preserve the user's selection when the lightweight fallback hands off.
+        const field = fallback.current;
+        if (field && field === document.activeElement) {
+          const from = model.getPositionAt(field.selectionStart);
+          const to = model.getPositionAt(field.selectionEnd);
+          active.setSelection(
+            new api.Range(
+              from.lineNumber,
+              from.column,
+              to.lineNumber,
+              to.column,
+            ),
+          );
+          requestAnimationFrame(() => {
+            if (!disposed && document.activeElement === document.body)
+              active.focus();
+          });
+        }
         setReady(true);
       })
       .catch(() => {
@@ -142,7 +178,10 @@ export default function Editor({ value, language, onChange }: Props) {
   }, []);
   useEffect(() => {
     appearance.current = { fontSize, theme };
-    instance.current?.updateOptions({ fontSize });
+    instance.current?.updateOptions({
+      fontSize,
+      lineHeight: Math.round(fontSize * 1.6),
+    });
     setTheme.current?.(theme);
   }, [fontSize, theme]);
   return (
@@ -158,9 +197,13 @@ export default function Editor({ value, language, onChange }: Props) {
       >
         {ready ? (
           <>
-            {language === "cpp" ? "C++" : language.toUpperCase()} · Стр.{" "}
-            {caret.lineNumber}, стлб. {caret.column} · Ctrl+F поиск · Ctrl+Z
-            отмена · Ctrl+M выход по Tab
+            <strong>
+              {language === "cpp" ? "C++" : language.toUpperCase()}
+            </strong>{" "}
+            <span>
+              Строка {caret.lineNumber}, столбец {caret.column}
+            </span>{" "}
+            <span>Ctrl+F поиск · Ctrl+Z отмена · Ctrl+M выход по Tab</span>
           </>
         ) : failed ? (
           "Открыт простой редактор. Monaco недоступен."
@@ -170,6 +213,7 @@ export default function Editor({ value, language, onChange }: Props) {
       </p>
       {!ready && (
         <textarea
+          ref={fallback}
           aria-label="Редактор кода"
           value={value}
           onChange={(e) => onChange(e.target.value)}

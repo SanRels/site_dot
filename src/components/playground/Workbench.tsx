@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type PointerEvent,
   type ReactNode,
@@ -17,6 +18,10 @@ import {
   Maximize,
   Minimize,
   Monitor,
+  Keyboard,
+  ScanEye,
+  CodeXml,
+  CheckCheck,
   PanelLeft,
   Play,
   RotateCcw,
@@ -183,6 +188,18 @@ function Viewport({
   height = 0,
   update,
 }: Pick<WebLayout, "width" | "height"> & Pick<Props, "update">) {
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    const el = form.current;
+    if (!el) return;
+    for (const [name, n] of [
+      ["width", width],
+      ["height", height],
+    ] as const) {
+      const field = el.elements.namedItem(name);
+      if (field instanceof HTMLInputElement) field.value = n ? String(n) : "";
+    }
+  }, [width, height]);
   return (
     <>
       {(
@@ -205,7 +222,7 @@ function Viewport({
       ))}
       <form
         className={css.size}
-        key={width + "-" + height}
+        ref={form}
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
@@ -248,6 +265,13 @@ function Viewport({
   );
 }
 
+const compactScreen = "(max-width: 860px)";
+function listenForCompact(change: () => void) {
+  const view = window.matchMedia(compactScreen);
+  view.addEventListener("change", change);
+  return () => view.removeEventListener("change", change);
+}
+
 export default function Workbench({
   files,
   layout,
@@ -255,7 +279,15 @@ export default function Workbench({
   change,
   reset,
 }: Props) {
-  const { file, width, height, explorer = true } = layout;
+  const { file, width, height } = layout;
+  const compact = useSyncExternalStore(
+    listenForCompact,
+    () => window.matchMedia(compactScreen).matches,
+    () => false,
+  );
+  // A transient mobile tree should not overwrite the saved desktop layout.
+  const [mobileFiles, showMobileFiles] = useState(false);
+  const explorer = compact ? mobileFiles : layout.explorer !== false;
   const [drag, resize] = useState<number | null>(null);
   const split = drag ?? layout.split;
   const [preview, setPreview] = useState<Rendered | null>(null);
@@ -264,6 +296,17 @@ export default function Workbench({
   const frame = useRef<HTMLIFrameElement>(null);
   const consolePanel = useRef<HTMLDetailsElement>(null);
   const run = preview?.active === true;
+  const [dimensions, readDimensions] = useState("");
+  useLayoutEffect(() => {
+    const windowFrame = frame.current;
+    if (!windowFrame || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(([entry]) => {
+      const { width: w, height: h } = entry.contentRect;
+      readDimensions(Math.round(w) + " × " + Math.round(h));
+    });
+    watch.observe(windowFrame);
+    return () => watch.disconnect();
+  }, [preview]);
   useEffect(() => {
     if (run) return;
     const timer = setTimeout(() => setPreview(render(files)), 240);
@@ -314,10 +357,13 @@ export default function Workbench({
         key={k}
         aria-label={tree ? "Открыть файл " + k : k}
         aria-pressed={k === file}
+        aria-keyshortcuts={"Alt+" + (keys.indexOf(k) + 1)}
+        title={k + " · Alt+" + (keys.indexOf(k) + 1)}
         onClick={() => update({ file: k })}
       >
         <Icon aria-hidden size={16} />
         {k}
+        {tree && <kbd aria-hidden>{keys.indexOf(k) + 1}</kbd>}
       </button>
     );
   }
@@ -344,12 +390,16 @@ export default function Workbench({
             type="button"
             aria-expanded={explorer}
             aria-controls="academy-files"
-            onClick={() => update({ explorer: !explorer })}
+            onClick={() =>
+              compact
+                ? showMobileFiles(!explorer)
+                : update({ explorer: !explorer })
+            }
           >
-            <PanelLeft size={16} />
+            <PanelLeft size={16} aria-hidden />
             Файлы проекта
           </button>
-          <span className={css.muted}>
+          <span className={css.live} data-active={run}>
             {run
               ? "JavaScript включён до правки"
               : "HTML и CSS · автообновление"}
@@ -366,6 +416,7 @@ export default function Workbench({
               className={css.launch}
               type="button"
               title="Только для своего кода · Ctrl+Shift+Enter"
+              aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
               onClick={() => refresh(true)}
             >
               <Play size={15} fill="currentColor" />
@@ -399,6 +450,20 @@ export default function Workbench({
             Веб-проект
           </strong>
           {keys.map((k) => fileButton(k, true))}
+          <div className={css.shortcuts}>
+            <strong>
+              <Keyboard size={16} aria-hidden />С клавиатуры
+            </strong>
+            <p>
+              <kbd>Alt + 1 / 2 / 3</kbd>Сменить файл
+            </p>
+            <p>
+              <kbd>Ctrl + Enter</kbd>Обновить без JS
+            </p>
+            <p>
+              <kbd>Ctrl + Shift + Enter</kbd>Запросить запуск JS
+            </p>
+          </div>
         </aside>
         <div
           className={css.pair}
@@ -411,6 +476,7 @@ export default function Workbench({
         >
           <Screen className={css.codePane} name="Редактор">
             <div role="group" aria-label="Открытые файлы" className={css.files}>
+              <span className={css.mobileFilename}>{file}</span>
               {keys.map((k) => fileButton(k))}
             </div>
             <Editor
@@ -430,11 +496,12 @@ export default function Workbench({
                 type="button"
                 onClick={() => setIssues(checkMarkup(files["index.html"]))}
               >
+                <CheckCheck size={16} aria-hidden />
                 Проверить структуру HTML
               </button>
             </div>
             {issues && (
-              <div aria-live="polite">
+              <div role="status" className={css.callout}>
                 {issues.length ? (
                   <ul>
                     {issues.map((i) => (
@@ -457,20 +524,34 @@ export default function Workbench({
           />
           <Screen className={css.viewPane} name="Предпросмотр">
             <div className={css.viewTitle}>
+              <ScanEye size={17} aria-hidden />
               <strong>Предпросмотр</strong>
-              <span> / index.html</span>
+              <span
+                className={css.measure}
+                aria-label="Размер предпросмотра в пикселях"
+              >
+                {preview && dimensions ? dimensions + " px" : "index.html"}
+              </span>
             </div>
             <div className={css.devices}>
               <button
                 type="button"
                 title="Обновить HTML и CSS без JavaScript · Ctrl+Enter"
                 aria-label="Обновить без JavaScript"
+                aria-keyshortcuts="Control+Enter Meta+Enter"
                 onClick={() => refresh()}
               >
                 <RotateCw size={16} />
               </button>
               <Viewport width={width} height={height} update={update} />
             </div>
+            {!files["index.html"].trim() && (
+              <p role="status" className={css.callout}>
+                <CodeXml size={16} aria-hidden /> В index.html пока нет
+                разметки. Добавь заголовок, например{" "}
+                <code>{"<h1>Привет!</h1>"}</code>.
+              </p>
+            )}
             <div
               className={css.viewport}
               tabIndex={0}

@@ -7,6 +7,18 @@ import { useDraft, SaveStatus } from "./Draft";
 import { Notebook } from "./Notebook";
 import { Restore } from "./Restore";
 import { api, reason, useAcademy } from "./Studio";
+import css from "./Desk.module.css";
+import {
+  CalendarClock,
+  Plus,
+  FileCode2,
+  MonitorCog,
+  Palette,
+  Layers3,
+  RotateCcw,
+  ArrowRight,
+  BadgeCheck,
+} from "lucide-react";
 import { Heading } from "./Learning";
 
 type Card = {
@@ -18,7 +30,7 @@ type Card = {
 };
 export function Notes() {
   return (
-    <div className="stack">
+    <div className={"stack " + css.space + " " + css.notes}>
       <Notebook />
     </div>
   );
@@ -87,7 +99,7 @@ export function Review() {
     ? cards.find((item) => item.id === selectedId)
     : undefined;
   return (
-    <div className="stack">
+    <div className={"stack " + css.space + " " + css.review}>
       <Heading title="Карточки">
         Попробуй ответить вслух до того, как откроешь обратную сторону.
       </Heading>
@@ -128,60 +140,107 @@ export function Review() {
         </section>
       )}
       <div className="duo">
+        <div className="stack">
+          <section className={"panel stack " + css.deck}>
+            <div className="kicker row">
+              <Layers3 aria-hidden size={19} /> К повторению:{" "}
+              {now ? due.length : "…"} из {now ? cards.length : "…"}
+            </div>
+            {card ? (
+              <>
+                <h2 className={css.question}>{card.front}</h2>
+                {show ? (
+                  <>
+                    <p
+                      className="preserve"
+                      role="region"
+                      aria-label="Ответ на карточку"
+                    >
+                      {card.back}
+                    </p>
+                    <div className="row">
+                      {Object.entries({
+                        again: "Ещё раз",
+                        hard: "Трудно",
+                        good: "Помню",
+                      }).map(([rating, label]) => (
+                        <button
+                          key={rating}
+                          className={rating === "good" ? "btn primary" : "btn"}
+                          disabled={busy}
+                          onClick={() =>
+                            update({ action: "review", id: card.id, rating })
+                          }
+                        >
+                          {rating === "again" ? (
+                            <RotateCcw aria-hidden size={16} />
+                          ) : rating === "good" ? (
+                            <BadgeCheck aria-hidden size={17} />
+                          ) : null}
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <button className="btn primary" onClick={() => reveal(true)}>
+                    Показать ответ <ArrowRight aria-hidden size={17} />
+                  </button>
+                )}
+              </>
+            ) : !now ? (
+              <p>Загружаем карточки…</p>
+            ) : cards.length ? (
+              <>
+                <h2>Сейчас нет карточек к повторению</h2>
+                <p>
+                  Ближайшее повторение:{" "}
+                  {new Date(cards[0].dueAt).toLocaleString("ru-RU")}
+                </p>
+                <Link className="textlink" href="/manuals">
+                  К программе обучения <ArrowRight aria-hidden size={16} />
+                </Link>
+              </>
+            ) : (
+              <>
+                <h2>С чего начать?</h2>
+                <p>
+                  Создай свою первую карточку. Оставь на лицевой стороне один
+                  вопрос, а на обороте запиши короткий ответ своими словами.
+                </p>
+                <a className="btn primary" href="#new-card-question">
+                  Придумать вопрос <ArrowRight aria-hidden size={17} />
+                </a>
+              </>
+            )}
+            <p role="status">{notice}</p>
+          </section>
+          <section className={css.schedule}>
+            <h3 className="row">
+              <CalendarClock aria-hidden size={20} />
+              Как устроено повторение
+            </h3>
+            <ol>
+              <li>Вспомни ответ без подсказки.</li>
+              <li>Сравни его с оборотом карточки.</li>
+              <li>Укажи сложность. Она влияет на дату следующего показа.</li>
+            </ol>
+          </section>
+        </div>
         <section className="panel stack">
-          <div className="kicker">
-            К повторению: {due.length} из {cards.length}
-          </div>
-          {card ? (
-            <>
-              <h2>{card.front}</h2>
-              {show ? (
-                <>
-                  <p className="preserve">{card.back}</p>
-                  <div className="row">
-                    {Object.entries({
-                      again: "Ещё раз",
-                      hard: "Трудно",
-                      good: "Помню",
-                    }).map(([rating, label]) => (
-                      <button
-                        key={rating}
-                        className="btn"
-                        disabled={busy}
-                        onClick={() =>
-                          update({ action: "review", id: card.id, rating })
-                        }
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <button className="btn" onClick={() => reveal(true)}>
-                  Показать ответ
-                </button>
-              )}
-            </>
-          ) : (
-            <p>
-              {cards.length
-                ? "Ближайшее повторение: " +
-                  new Date(cards[0].dueAt).toLocaleString("ru-RU")
-                : "Создай свою первую карточку справа или ниже."}
-            </p>
-          )}
-          <p role="status">{notice}</p>
-        </section>
-        <section className="panel stack">
-          <h2>Новая карточка</h2>
+          <h2 className="row">
+            <Plus size={22} aria-hidden />
+            Новая карточка
+          </h2>
           <SaveStatus drafts={[draft]} />
           <fieldset className="stack" disabled={busy || !draft.ready}>
             <label>
               Вопрос
               <textarea
                 className="field"
+                id="new-card-question"
                 rows={3}
+                placeholder="Например, чем margin отличается от padding?"
                 value={front}
                 maxLength={1000}
                 onChange={(e) => draft.change({ front: e.target.value, back })}
@@ -192,6 +251,7 @@ export function Review() {
               <textarea
                 className="field"
                 rows={5}
+                placeholder="Короткое объяснение или пример кода"
                 value={back}
                 maxLength={5000}
                 onChange={(e) => draft.change({ front, back: e.target.value })}
@@ -246,13 +306,16 @@ export function Settings() {
     },
   ];
   return (
-    <div className="stack">
+    <div className={"stack " + css.space + " " + css.settings}>
       <Heading title="Настройки">
         Изменения хранятся на этом компьютере.
       </Heading>
-      <div className="duo">
+      <div className={css.prefs}>
         <section className="panel stack">
-          <h2>Интерфейс</h2>
+          <h2 className="row">
+            <Palette aria-hidden size={24} />
+            Интерфейс
+          </h2>
           {choices.map(({ key, title, values }) => (
             <fieldset className="row" key={key}>
               <legend>{title}</legend>
@@ -263,6 +326,9 @@ export function Settings() {
                   onClick={() => setPrefs({ [key]: v })}
                   aria-pressed={(settings[key] ?? Object.keys(values)[0]) === v}
                 >
+                  {key === "accent" && (
+                    <span aria-hidden className={css.swatch} data-color={v} />
+                  )}
                   {label}
                 </button>
               ))}
@@ -277,53 +343,78 @@ export function Settings() {
             Уменьшить движение интерфейса
           </label>
         </section>
-        <div className="stack">
-          <section className="panel stack">
-            <h2>Учебная среда</h2>
-            <fieldset className="row">
-              <legend>Шрифт редактора Monaco</legend>
-              {[14, 16, 18].map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  className="btn"
-                  aria-pressed={(settings.editorFont ?? 16) === size}
-                  onClick={() => setPrefs({ editorFont: size })}
-                >
-                  {size} px
-                </button>
-              ))}
-            </fieldset>
-            <fieldset className="row">
-              <legend>Тема редактора</legend>
-              {Object.entries({
-                "vs-dark": "Тёмная",
-                vs: "Светлая",
-                "hc-black": "Контрастная",
-              }).map(([v, title]) => (
-                <button
-                  key={v}
-                  type="button"
-                  className="btn"
-                  aria-pressed={(settings.editorTheme ?? "vs-dark") === v}
-                  onClick={() => setPrefs({ editorTheme: v })}
-                >
-                  {title}
-                </button>
-              ))}
-            </fieldset>
-            <label className="checkline">
-              <input
-                type="checkbox"
-                checked={settings.focus === true}
-                onChange={(e) => setPrefs({ focus: e.target.checked })}
-              />
-              Режим фокуса в уроках и песочнице
-            </label>
-            <p>Клавиша Esc возвращает навигацию. Ctrl + K открывает поиск.</p>
-          </section>
-          <Restore />
-        </div>
+        <section className="panel stack">
+          <h2 className="row">
+            <MonitorCog aria-hidden size={24} />
+            Учебная среда
+          </h2>
+          <fieldset className="row">
+            <legend>Шрифт редактора Monaco</legend>
+            {[14, 16, 18].map((size) => (
+              <button
+                key={size}
+                type="button"
+                className="btn"
+                aria-pressed={(settings.editorFont ?? 16) === size}
+                onClick={() => setPrefs({ editorFont: size })}
+              >
+                {size} px
+              </button>
+            ))}
+          </fieldset>
+          <fieldset className="row">
+            <legend>Тема редактора</legend>
+            {Object.entries({
+              "vs-dark": "Тёмная",
+              vs: "Светлая",
+              "hc-black": "Контрастная",
+            }).map(([v, title]) => (
+              <button
+                key={v}
+                type="button"
+                className="btn"
+                aria-pressed={(settings.editorTheme ?? "vs-dark") === v}
+                onClick={() => setPrefs({ editorTheme: v })}
+              >
+                {title}
+              </button>
+            ))}
+          </fieldset>
+          <figure
+            className={css.sample}
+            data-color={String(settings.editorTheme || "vs-dark")}
+          >
+            <figcaption className="row">
+              <FileCode2 size={16} aria-hidden />
+              Пример текста редактора
+            </figcaption>
+            <pre
+              style={{
+                fontSize:
+                  settings.editorFont === 14
+                    ? 14
+                    : settings.editorFont === 18
+                      ? 18
+                      : 16,
+              }}
+            >
+              <code>
+                <b>const</b> tasks = [<i>&quot;HTML&quot;</i>,{" "}
+                <i>&quot;CSS&quot;</i>];{"\n"}console.log(tasks.length);
+              </code>
+            </pre>
+          </figure>
+          <label className="checkline">
+            <input
+              type="checkbox"
+              checked={settings.focus === true}
+              onChange={(e) => setPrefs({ focus: e.target.checked })}
+            />
+            Режим фокуса в уроках и песочнице
+          </label>
+          <p>Клавиша Esc возвращает навигацию. Ctrl + K открывает поиск.</p>
+        </section>
+        <Restore />
       </div>
     </div>
   );

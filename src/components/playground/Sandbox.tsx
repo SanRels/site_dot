@@ -9,9 +9,16 @@ import {
   Check,
   Cpu,
   Lightbulb,
+  Database,
+  FileCode2,
+  Play,
+  Settings2,
+  Brackets,
+  SquareTerminal,
   Terminal,
 } from "lucide-react";
 import Editor from "./Editor";
+import { Environment, useRuntimeStatus } from "./Environment";
 import DevOpsLab from "./DevOpsLab";
 import CppLab from "./CppLab";
 import { useAcademy } from "@/components/studio/Studio";
@@ -131,10 +138,13 @@ function Playground({
         (exerciseId ? "&exercise=" + exerciseId : ""),
     });
   }
-  function setMode(mode: Mode) {
-    rememberSelection(mode, selected);
-    choose(mode);
-    preferences.change((prev) => ({ ...prev, mode }), true);
+  function setMode(next: Mode) {
+    if (next === mode) return;
+    clear();
+    probe.retry();
+    rememberSelection(next, selected);
+    choose(next);
+    preferences.change((prev) => ({ ...prev, mode: next }), true);
   }
   const web = useDraft<Files>(
     "sandbox.web." + (exercise ?? "free"),
@@ -176,8 +186,13 @@ function Playground({
     isSource,
     () => legacy()?.devops,
   );
-  const drafts = [preferences, web, cpp, shell];
-  const loaded = drafts.every((d) => d.ready);
+  const activeDraft = mode === "cpp" ? cpp : mode === "devops" ? shell : web;
+  const drafts = [
+    preferences,
+    activeDraft,
+    ...[web, cpp, shell].filter((d) => d !== activeDraft && d.error),
+  ];
+  const loaded = preferences.ready && activeDraft.ready;
   const [hint, setHint] = useState(0);
   const [checking, setChecking] = useState(false);
   const [report, setReport] = useState<string[] | null>(null);
@@ -187,68 +202,100 @@ function Playground({
     setChecking(false);
     setReport(null);
   }
-  const [runtime, setRuntime] = useState<Runtime | null>(null);
+  const probe = useRuntimeStatus(mode === "cpp");
+  const runtime = probe.status;
+  const exerciseMenu = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const sourceIssue = !source.trim()
+    ? "Напиши программу в main.cpp."
+    : new Blob([source]).size > 48 * 1024
+      ? "Исходный код превышает 48 КиБ. Сократи программу перед запуском."
+      : "";
+  const inputIssue =
+    new Blob([stdin]).size > 12 * 1024
+      ? "Ввод превышает 12 КиБ. Сократи его перед запуском."
+      : "";
   const { result, busy, notice, execute, clear } =
     useExecution<Runtime>("/api/runtime");
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   useEffect(() => {
-    if (mode !== "cpp") return;
-    const ctrl = new AbortController();
-    fetch("/api/runtime", { signal: ctrl.signal, cache: "no-store" })
-      .then(async (r) => {
-        if (!r.ok) throw Error();
-        setRuntime((await r.json()) as Runtime);
-      })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setRuntime({ available: false });
-      });
-    return () => ctrl.abort();
-  }, [mode]);
-  if (!loaded) return <SaveStatus drafts={drafts} />;
-  return (
-    <section className={css.shell} aria-label="Учебная песочница">
-      <div role="tablist" aria-label="Среда разработки" className={css.tabs}>
-        {tabs.map(({ id, name, Icon }, i) => (
-          <button
-            key={id}
-            ref={(el) => {
-              buttons.current[i] = el;
-            }}
-            role="tab"
-            id={`academy-tab-${id}`}
-            aria-controls={`academy-panel-${id}`}
-            aria-selected={mode === id}
-            tabIndex={mode === id ? 0 : -1}
-            data-mode={id}
-            onClick={() => {
-              clear();
-              setMode(id);
-            }}
-            onKeyDown={(e) => {
-              const next =
-                e.key === "Home"
-                  ? 0
-                  : e.key === "End"
-                    ? 2
-                    : e.key === "ArrowRight"
-                      ? (i + 1) % 3
-                      : e.key === "ArrowLeft"
-                        ? (i + 2) % 3
-                        : -1;
-              if (next >= 0) {
-                e.preventDefault();
-                clear();
-                setMode(tabs[next].id);
-                buttons.current[next]?.focus();
-              }
-            }}
-          >
-            <Icon size={18} aria-hidden="true" />
-            {name}
-          </button>
-        ))}
+    if (
+      loaded &&
+      restoreFocus.current &&
+      mode === "cpp" &&
+      exerciseMenu.current
+    ) {
+      restoreFocus.current = false;
+      exerciseMenu.current.focus({ preventScroll: true });
+    }
+  }, [loaded, mode, selected]);
+  if (!preferences.ready)
+    return (
+      <div className={css.loading}>
+        <Database size={18} aria-hidden />
+        <SaveStatus drafts={drafts} />
       </div>
-      <SaveStatus drafts={drafts} />
+    );
+  return (
+    <section
+      className={css.shell}
+      data-environment={mode}
+      aria-label="Учебная песочница"
+    >
+      <div className={css.dock}>
+        <div role="tablist" aria-label="Среда разработки" className={css.tabs}>
+          {tabs.map(({ id, name, Icon }, i) => (
+            <button
+              key={id}
+              ref={(el) => {
+                buttons.current[i] = el;
+              }}
+              role="tab"
+              id={`academy-tab-${id}`}
+              aria-controls={`academy-panel-${id}`}
+              aria-selected={mode === id}
+              tabIndex={mode === id ? 0 : -1}
+              data-mode={id}
+              onClick={() => setMode(id)}
+              onKeyDown={(e) => {
+                const next =
+                  e.key === "Home"
+                    ? 0
+                    : e.key === "End"
+                      ? 2
+                      : e.key === "ArrowRight"
+                        ? (i + 1) % 3
+                        : e.key === "ArrowLeft"
+                          ? (i + 2) % 3
+                          : -1;
+                if (next >= 0) {
+                  e.preventDefault();
+                  setMode(tabs[next].id);
+                  buttons.current[next]?.focus();
+                }
+              }}
+            >
+              <Icon size={18} aria-hidden="true" />
+              {name}
+            </button>
+          ))}
+        </div>
+        <div className={css.save}>
+          <Database size={15} aria-hidden />
+          <SaveStatus drafts={drafts} />
+        </div>
+      </div>
+      {tabs
+        .filter((tab) => tab.id !== mode)
+        .map((tab) => (
+          <div
+            hidden
+            key={tab.id}
+            role="tabpanel"
+            id={`academy-panel-${tab.id}`}
+            aria-labelledby={`academy-tab-${tab.id}`}
+          />
+        ))}
       <div
         role="tabpanel"
         id={`academy-panel-${mode}`}
@@ -257,7 +304,13 @@ function Playground({
           (mode === "frontend" && exercise) || (mode === "cpp" && selected),
         )}
       >
-        {mode === "frontend" ? (
+        {!loaded ? (
+          <p className={css.muted}>
+            {activeDraft.error
+              ? "В других средах можно продолжать работу. Повтори загрузку этого черновика, не закрывая страницу."
+              : "Подготавливаю редактор…"}
+          </p>
+        ) : mode === "frontend" ? (
           <>
             {exercise && (
               <section
@@ -367,7 +420,21 @@ function Playground({
               <CppLab
                 source={source}
                 selected={selected}
+                menuRef={exerciseMenu}
+                loadInput={(sample) => {
+                  if (
+                    !stdin ||
+                    stdin === sample ||
+                    confirm(
+                      "Заменить текущий стандартный ввод примером из задания?",
+                    )
+                  ) {
+                    clear();
+                    cpp.change((prev) => ({ ...prev, stdin: sample }));
+                  }
+                }}
                 onSelect={(id) => {
+                  restoreFocus.current = id !== selected;
                   select(id);
                   rememberSelection("cpp", id);
                   clear();
@@ -377,14 +444,8 @@ function Playground({
                   setSource(v);
                 }}
                 runnerReady={!!runtime?.available}
+                sourceIssue={sourceIssue}
               />
-              <p className={css.muted}>
-                {runtime === null
-                  ? "Проверяю доступность исполнителя…"
-                  : runtime.available
-                    ? "Изолированный исполнитель доступен."
-                    : "Без изолированного исполнителя запуск выключен."}
-              </p>
             </div>
             <div
               className={css.pair}
@@ -397,6 +458,7 @@ function Playground({
             >
               <Screen className={css.codePane} name="Редактор">
                 <div className={css.viewTitle}>
+                  <FileCode2 size={17} aria-hidden />
                   <strong>main.cpp</strong>
                   <span> / {standard.toUpperCase()}</span>
                 </div>
@@ -451,11 +513,28 @@ function Playground({
                 commit={(split) => update({ split })}
                 resize={resize}
               />
-              <div className={css.panel}>
+              <section
+                className={css.panel + " " + css.runPane}
+                aria-label="Запуск программы C++"
+              >
+                <div className={css.viewTitle}>
+                  <SquareTerminal size={18} aria-hidden />
+                  <strong>Ввод и вывод</strong>
+                  <span>{standard.toUpperCase()}</span>
+                </div>
+                <Environment probe={probe} mode="cpp" />
                 <label>
                   Стандартный ввод
                   <textarea
                     rows={4}
+                    maxLength={8192}
+                    placeholder={
+                      selected
+                        ? "Введи данные из условия"
+                        : source === example
+                          ? "Например, 7. Программа умножит число на два."
+                          : "Данные, которые программа прочитает из stdin"
+                    }
                     disabled={busy}
                     value={stdin}
                     onChange={(e) => {
@@ -472,7 +551,13 @@ function Playground({
                     <button
                       type="button"
                       key={a}
-                      disabled={busy || !runtime?.available}
+                      className={a === "run" ? css.primaryAction : undefined}
+                      disabled={
+                        busy ||
+                        !runtime?.available ||
+                        !!sourceIssue ||
+                        !!inputIssue
+                      }
                       onClick={() =>
                         void execute({
                           language: "cpp",
@@ -483,6 +568,11 @@ function Playground({
                         })
                       }
                     >
+                      {a === "compile" ? (
+                        <Settings2 size={16} aria-hidden />
+                      ) : (
+                        <Play size={16} aria-hidden />
+                      )}
                       {a === "compile"
                         ? "Скомпилировать"
                         : "Скомпилировать и запустить"}
@@ -494,15 +584,23 @@ function Playground({
                     Запросить остановку
                   </button>
                 )}
-                <div aria-live="polite">
+                <div aria-live="polite" className={css.output}>
+                  <strong className={css.outputHeader}>
+                    <Brackets size={16} aria-hidden />
+                    Результат
+                  </strong>
                   {notice ||
+                    sourceIssue ||
+                    inputIssue ||
                     (busy ? (
                       "Запуск…"
                     ) : result?.available ? (
                       <>
                         <p>
                           Код выхода: {result.exitCode ?? "—"} ·{" "}
-                          {result.durationMs ?? 0} мс
+                          {result.durationMs != null
+                            ? result.durationMs + " мс"
+                            : "время не измерено"}
                           {result.timedOut ? " · превышено время" : ""}
                           {result.outputLimited ? " · вывод ограничен" : ""}
                         </p>
@@ -521,18 +619,20 @@ function Playground({
                         )}
                       </>
                     ) : (
-                      (result?.reason ?? runtime?.reason ?? "")
+                      (result?.reason ?? (
+                        <p className={css.muted}>
+                          {runtime?.available
+                            ? "После запуска здесь появятся вывод программы и сообщения компилятора."
+                            : "Программа не запускалась. Вывода нет."}
+                        </p>
+                      ))
                     ))}
                 </div>
-              </div>
+              </section>
             </div>
           </>
         ) : (
           <>
-            <p className={css.muted}>
-              Черновик команд DevOps. Написанные здесь команды не исполняются
-              автоматически.
-            </p>
             <div
               className={css.pair}
               style={
@@ -544,9 +644,14 @@ function Playground({
             >
               <Screen className={css.codePane} name="Редактор">
                 <div className={css.viewTitle}>
+                  <SquareTerminal size={17} aria-hidden />
                   <strong>notes.sh</strong>
                   <span> / черновик</span>
                 </div>
+                <p className={css.shellNote}>
+                  Написанные здесь команды не исполняются. Для работы в
+                  контейнере используй лабораторию.
+                </p>
                 <Editor
                   key="devops"
                   language="shell"

@@ -14,7 +14,21 @@ import {
   Sparkles,
   Bookmark,
   Copy,
+  BookOpen,
+  Search as SearchIcon,
+  X,
+  Layers3,
+  FolderGit2,
+  Compass,
+  ListChecks,
+  CircleHelp,
+  LayoutGrid,
+  FileText,
+  CheckCheck,
+  SquareTerminal,
 } from "lucide-react";
+import { DeskTitle } from "./Desk";
+import css from "./Desk.module.css";
 import { kits, checkSummary } from "@/content/project-kits";
 import { tracks, projects, type Lesson, type Track } from "@/content/catalog";
 import { useDraft, SaveStatus } from "./Draft";
@@ -53,12 +67,7 @@ export function Heading({
   title: string;
   children?: ReactNode;
 }) {
-  return (
-    <div className="heading">
-      <h1>{title}</h1>
-      {children && <p>{children}</p>}
-    </div>
-  );
+  return <DeskTitle title={title}>{children}</DeskTitle>;
 }
 export function MarkdownText({ value }: { value: string }) {
   return (
@@ -147,7 +156,7 @@ function Continue() {
 export function Dashboard({ coursesOnly = false }: { coursesOnly?: boolean }) {
   if (!coursesOnly) return <HomeHero />;
   return (
-    <div className="stack">
+    <div className={"stack " + css.space + " " + css.library}>
       <Heading title="Справочник">
         Уроки и задачи для самостоятельной практики. Прогресс справочника не
         заменяет проверку работ по методичкам.
@@ -194,7 +203,7 @@ function Road({ track, current }: { track: Track; current?: string }) {
 }
 export function Roadmap({ track }: { track: Track }) {
   return (
-    <div className="stack" data-track={track.id}>
+    <div className={"stack " + css.space + " " + css.map} data-track={track.id}>
       <Link className="textlink" href="/learn">
         <ArrowLeft size={17} /> Все направления
       </Link>
@@ -398,6 +407,7 @@ export function Practice() {
   const [filter, select] = useState("all"),
     [status, mark] = useState("all"),
     [q, set] = useState("");
+  const [unfolded, expand] = useState(false);
   const filtered = lessons.filter(
     ({ lesson: l, track }) =>
       (filter === "all" || filter === track.id) &&
@@ -413,49 +423,84 @@ export function Practice() {
             : completed.includes(l.id) === (status === "done"))),
   );
   return (
-    <div className="stack">
+    <div className={"stack " + css.space + " " + css.practice}>
       <Heading title="Практика">
         Сначала попробуй сам. В каждом задании есть последовательные подсказки и
         контрольный вопрос.
       </Heading>
-      <div className="row">
-        {["all", ...tracks.map((t) => t.id)].map((k) => (
-          <button
-            key={k}
-            className="btn"
-            aria-pressed={k === filter}
-            onClick={() => select(k)}
-          >
-            {k === "all" ? "Все направления" : names[k as Track["id"]]}
-          </button>
-        ))}
-      </div>
-      <input
-        className="field"
-        placeholder="Поиск по теме или заданию"
-        aria-label="Поиск по теме или заданию"
-        value={q}
-        onChange={(e) => set(e.target.value)}
-      />
-      <div className="row">
-        {Object.entries({
-          all: "Все",
-          open: "Осталось",
-          done: "Зачтено",
-          mistakes: "Были ошибки",
-          bookmarks: "Закладки",
-        }).map(([k, v]) => (
-          <button
-            key={k}
-            className="btn"
-            aria-pressed={k === status}
-            onClick={() => mark(k)}
-          >
-            {v}
-          </button>
-        ))}
-      </div>
-      <PracticeLabs query={q} status={status} track={filter} />
+      <section className={css.filters} aria-label="Фильтры практики">
+        <div className="row" role="group" aria-label="Направление">
+          {["all", ...tracks.map((t) => t.id)].map((k) => (
+            <button
+              key={k}
+              className="btn"
+              aria-pressed={k === filter}
+              onClick={() => {
+                select(k);
+                expand(false);
+              }}
+            >
+              {k === "all" ? (
+                <LayoutGrid aria-hidden size={17} />
+              ) : k === "cpp" ? (
+                <Cpu aria-hidden size={17} />
+              ) : k === "devops" ? (
+                <Terminal aria-hidden size={17} />
+              ) : (
+                <CodeXml aria-hidden size={17} />
+              )}
+              {k === "all" ? "Все направления" : names[k as Track["id"]]}
+            </button>
+          ))}
+        </div>
+        <div className={css.find}>
+          <SearchIcon aria-hidden size={20} />
+          <input
+            className="field"
+            placeholder="Поиск по теме или заданию"
+            aria-label="Поиск по теме или заданию"
+            value={q}
+            onChange={(e) => {
+              set(e.target.value);
+              expand(false);
+            }}
+          />
+          {q && (
+            <button
+              className="tool"
+              aria-label="Очистить фильтр"
+              onClick={() => {
+                set("");
+                expand(false);
+              }}
+            >
+              <X size={17} aria-hidden />
+            </button>
+          )}
+        </div>
+        <div className="row" role="group" aria-label="Состояние задания">
+          {Object.entries({
+            all: "Все",
+            open: "Осталось",
+            done: "Зачтено",
+            mistakes: "Были ошибки",
+            bookmarks: "Закладки",
+          }).map(([k, v]) => (
+            <button
+              key={k}
+              className="btn"
+              aria-pressed={k === status}
+              onClick={() => {
+                mark(k);
+                expand(false);
+              }}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      </section>
+      <PracticeLabs grouped query={q} status={status} track={filter} />
       {(filter === "all" || filter === "devops") &&
         status === "all" &&
         !q.trim() && (
@@ -487,33 +532,51 @@ export function Practice() {
             ))}
           </section>
         )}
-      <h2>Задания уроков</h2>
-      <div className="panel">
-        {!filtered.length && <p>Заданий с такими условиями нет.</p>}
-        {filtered.map(({ track, lesson: l, href }) => (
-          <div key={l.id} className="unit" data-track={track.id}>
-            <Link href={href + "#task"}>
-              <span className="kicker">
-                {names[track.id]} ·{" "}
-                {completed.includes(l.id) ? "Зачтено" : "К решению"}
-              </span>
-              <h3>{l.title}</h3>
-              <p>{l.exercise.prompt}</p>
-            </Link>
-            <button
-              className="tool push"
-              title="Закладка"
-              aria-label={"Закладка: " + l.title}
-              aria-pressed={!!settings["mark_" + l.id]}
-              onClick={() =>
-                setPrefs({ ["mark_" + l.id]: !settings["mark_" + l.id] })
-              }
-            >
-              <Bookmark size={18} />
-            </button>
-          </div>
-        ))}
+      <div className="row spread">
+        <h2>Задания уроков</h2>
+        <span className="kicker" role="status">
+          Найдено: {filtered.length}
+        </span>
       </div>
+      <div className={"panel " + css.tasks}>
+        {!filtered.length && <p>Заданий с такими условиями нет.</p>}
+        {filtered
+          .slice(0, unfolded || q.trim() ? filtered.length : 6)
+          .map(({ track, lesson: l, href }) => (
+            <div key={l.id} className="unit" data-track={track.id}>
+              <Link href={href + "#task"}>
+                <span className="kicker">
+                  {names[track.id]} ·{" "}
+                  {completed.includes(l.id) ? "Зачтено" : "К решению"}
+                </span>
+                <h3>{l.title}</h3>
+                <p>{l.exercise.prompt}</p>
+              </Link>
+              <button
+                className="tool push"
+                title="Закладка"
+                aria-label={"Закладка: " + l.title}
+                aria-pressed={!!settings["mark_" + l.id]}
+                onClick={() =>
+                  setPrefs({ ["mark_" + l.id]: !settings["mark_" + l.id] })
+                }
+              >
+                <Bookmark size={18} />
+              </button>
+            </div>
+          ))}
+      </div>
+      {!q.trim() && filtered.length > 6 && (
+        <button
+          className="btn"
+          aria-expanded={unfolded}
+          onClick={() => expand(!unfolded)}
+        >
+          {unfolded
+            ? "Свернуть задания"
+            : "Показать все задания уроков · " + filtered.length}
+        </button>
+      )}
     </div>
   );
 }
@@ -539,15 +602,23 @@ function Evidence() {
   const correct = recent.filter((a) => a.correct).length;
   return (
     <section className="panel stack">
-      <h3>Разбор контрольных вопросов</h3>
+      <h3 className="row">
+        <CircleHelp aria-hidden size={21} />
+        Разбор контрольных вопросов
+      </h3>
       {!ready ? (
         <p>Загружаем ответы…</p>
       ) : !recent.length ? (
-        <p>Ответь хотя бы на один вопрос, чтобы увидеть статистику.</p>
+        <>
+          <p>Ответь хотя бы на один вопрос, чтобы увидеть статистику.</p>
+          <Link className="textlink" href="/practice">
+            Выбрать задание <ArrowRight size={17} aria-hidden />
+          </Link>
+        </>
       ) : (
         <>
           <p>
-            Последние {recent.length} попыток · Дней с ответами: {dates.size}
+            Попыток: {recent.length} · Дней с ответами: {dates.size}
           </p>
           <strong>
             Верных ответов: {correct} из {recent.length} (
@@ -597,39 +668,115 @@ function Evidence() {
   );
 }
 export function Progress() {
-  const { attempts, completed, ready } = useAcademy();
+  const { attempts, completed, ready, settings } = useAcademy();
   const total = lessons.filter((l) => completed.includes(l.lesson.id)).length;
   return (
-    <div className="stack">
+    <div className={"stack " + css.space + " " + css.progress}>
       <Heading title="Прогресс">
         {ready ? total : "…"} из {lessons.length} опубликованных уроков зачтено
         по контрольным вопросам. Это не оценка профессионального уровня.
       </Heading>
-      <Continue />
-      <Courses />
-      <div className="duo">
-        <Evidence />
-        <PracticeLabs />
+      <div className={css.metrics}>
+        {[
+          {
+            title: "Уроки справочника",
+            Icon: BookOpen,
+            count: total,
+            max: lessons.length,
+            href: "/learn",
+          },
+          {
+            title: "Проверки в песочнице",
+            Icon: CheckCheck,
+            count: labs.filter((l) => settings["lab_" + l.id] === true).length,
+            max: labs.length,
+            href: "/practice",
+          },
+          {
+            title: "Этапы проектов",
+            Icon: FolderGit2,
+            count: projects.reduce(
+              (n, p) =>
+                n +
+                p.milestones.filter(
+                  (_, i) => settings["p_" + p.id + "_" + i] === true,
+                ).length,
+              0,
+            ),
+            max: projects.reduce((n, p) => n + p.milestones.length, 0),
+            href: "/projects",
+          },
+        ].map(({ title, Icon, count, max, href }) => (
+          <Link key={href} href={href} className={css.metric}>
+            <div className={css.ring} aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none" strokeWidth="3.5">
+                <circle cx="24" cy="24" r="20" stroke="var(--line)" />
+                {ready && max > 0 && count > 0 && (
+                  <circle
+                    cx="24"
+                    cy="24"
+                    r="20"
+                    transform="rotate(-90 24 24)"
+                    pathLength={max}
+                    strokeDasharray={count + " " + max}
+                    stroke="currentColor"
+                    strokeLinecap="round"
+                  />
+                )}
+              </svg>
+              <Icon size={22} />
+            </div>
+            <div>
+              <strong>{ready ? count : "…"}</strong> / {max}
+              <div>{title}</div>
+            </div>
+            <ArrowUpRight aria-hidden className="push" size={18} />
+          </Link>
+        ))}
       </div>
-      <h2>Последние попытки</h2>
-      <div className="panel">
-        {ready && !attempts.length && (
-          <p>Здесь появятся ответы на контрольные вопросы.</p>
-        )}
-        {attempts.slice(0, 30).map((a, i) => {
-          const item = lessons.find((l) => l.lesson.id === a.lessonId);
+      <div className="row spread">
+        <h2>Уроки по направлениям</h2>
+        <Continue />
+      </div>
+      <div className={css.breakdown}>
+        {tracks.map((t) => {
+          const Icon = icons[t.id];
           return (
-            item && (
-              <Link href={item.href + "#task"} className="unit" key={i}>
-                <time>{new Date(a.createdAt).toLocaleString("ru-RU")}</time>
-                <strong>{item.lesson.title}</strong>
-                <span className={"push " + (a.correct ? "correct" : "")}>
-                  {a.correct ? "Верно" : "Повторить"}
-                </span>
-              </Link>
-            )
+            <Link key={t.id} data-track={t.id} href={"/learn/" + t.id}>
+              <span className="row">
+                <Icon size={20} aria-hidden />
+                {t.title}
+              </span>
+              <Meter track={t} />
+            </Link>
           );
         })}
+      </div>
+      <div className={css.history}>
+        <div className="stack">
+          <Evidence />
+          <h2>Последние попытки</h2>
+          <div className="panel">
+            {ready && !attempts.length && (
+              <p>Здесь появятся ответы на контрольные вопросы.</p>
+            )}
+            {attempts.slice(0, 30).map((a, i) => {
+              const item = lessons.find((l) => l.lesson.id === a.lessonId);
+              return (
+                item && (
+                  <Link href={item.href + "#task"} className="unit" key={i}>
+                    <time>{new Date(a.createdAt).toLocaleString("ru-RU")}</time>
+                    <strong>{item.lesson.title}</strong>
+                    <span className={"push " + (a.correct ? "correct" : "")}>
+                      {a.correct ? "Верно" : "Повторить"}
+                    </span>
+                  </Link>
+                )
+              );
+            })}
+          </div>
+        </div>
+        <PracticeLabs grouped />
       </div>
     </div>
   );
@@ -885,86 +1032,140 @@ function ProjectGuide({ id }: { id: string }) {
 }
 
 export function Projects() {
-  const { settings, setPrefs } = useAcademy();
+  const { settings, setPrefs, ready } = useAcademy();
   return (
-    <div className="stack">
+    <div className={"stack " + css.space + " " + css.projects}>
       <Heading title="Проекты">
         Отметь пройденные этапы после самостоятельной проверки. Они сохраняются
         отдельно от оценок.
       </Heading>
-      <nav className="row" aria-label="Перейти к проекту">
-        {projects.map((p) => (
-          <a key={p.id} href={"#" + p.id} className="textlink">
-            {p.title}
-          </a>
-        ))}
-      </nav>
-      <div className="projectGrid">
-        {projects.map((p) => (
-          <article
-            key={p.id}
-            id={p.id}
-            className="panel stack"
-            data-track={p.trackId}
-            style={{
-              minWidth: 0,
-              scrollMarginTop: "7rem",
-              gridColumn: p.trackId === "capstone" ? "1/-1" : undefined,
-            }}
-          >
-            <div className="kicker">
-              {names[p.trackId]} · {kits[p.id].level}
-            </div>
-            <h2>{p.title}</h2>
-            <p>{p.goal}</p>
-            <ProjectGuide id={p.id} />
-            <h3>
-              Самопроверка ·{" "}
-              {
-                p.milestones.filter((_, i) => settings["p_" + p.id + "_" + i])
-                  .length
-              }{" "}
-              из {p.milestones.length}
-            </h3>
-            {["web-catalog", "cpp-readings", "ops-stack"].includes(p.id) && (
-              <details>
-                <summary style={{ cursor: "pointer" }}>
-                  Тренировка по направлению
-                </summary>
-                <PracticeLabs track={p.trackId} />
-              </details>
-            )}
-            {p.milestones.map((m, i) => {
-              const key = "p_" + p.id + "_" + i;
-              return (
-                <label className="checkline" key={m}>
-                  <input
-                    type="checkbox"
-                    checked={!!settings[key]}
-                    onChange={(e) => setPrefs({ [key]: e.target.checked })}
-                  />
-                  {m}
-                </label>
-              );
-            })}
-            <h3>Как проверить</h3>
-            <ul>
-              {p.acceptance.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-            <ProjectDraft id={p.id} title={p.title} />
-            <Link href={"/notes?project=" + p.id} className="textlink">
-              <NotebookPen size={18} /> Записать решение
-            </Link>
-          </article>
-        ))}
+      <div className={css.workshop}>
+        <nav className={css.projectMenu} aria-label="Перейти к проекту">
+          <h2 className="row">
+            <LayoutGrid size={18} aria-hidden />
+            Все проекты
+          </h2>
+          {projects.map((p) => {
+            const Icon = p.trackId === "capstone" ? Layers3 : icons[p.trackId];
+            const complete = p.milestones.filter(
+              (_, i) => settings["p_" + p.id + "_" + i],
+            ).length;
+            return (
+              <a key={p.id} href={"#" + p.id} data-track={p.trackId}>
+                <Icon aria-hidden size={20} />
+                <span>{p.title}</span>
+                <small
+                  aria-label={
+                    complete + " из " + p.milestones.length + " этапов отмечено"
+                  }
+                >
+                  {ready ? complete : "…"}/{p.milestones.length}
+                </small>
+              </a>
+            );
+          })}
+        </nav>
+        <div className="projectGrid">
+          {projects.map((p) => (
+            <article
+              key={p.id}
+              id={p.id}
+              className="panel stack"
+              data-track={p.trackId}
+              style={{
+                minWidth: 0,
+                scrollMarginTop: "7rem",
+                gridColumn: p.trackId === "capstone" ? "1/-1" : undefined,
+              }}
+            >
+              <div className="row spread">
+                <div className="kicker">
+                  {names[p.trackId]} · {kits[p.id].level}
+                </div>
+                <div className={css.steps} aria-hidden="true">
+                  {p.milestones.map((_, i) => (
+                    <span
+                      key={i}
+                      data-checked={!!settings["p_" + p.id + "_" + i]}
+                    />
+                  ))}
+                </div>
+              </div>
+              <h2>{p.title}</h2>
+              <p>{p.goal}</p>
+              <ProjectGuide id={p.id} />
+              <h3>
+                Самопроверка ·{" "}
+                {
+                  p.milestones.filter((_, i) => settings["p_" + p.id + "_" + i])
+                    .length
+                }{" "}
+                из {p.milestones.length}
+              </h3>
+              {["web-catalog", "cpp-readings", "ops-stack"].includes(p.id) && (
+                <details>
+                  <summary style={{ cursor: "pointer" }}>
+                    Тренировка по направлению
+                  </summary>
+                  <PracticeLabs track={p.trackId} />
+                </details>
+              )}
+              {p.milestones.map((m, i) => {
+                const key = "p_" + p.id + "_" + i;
+                return (
+                  <label className="checkline" key={m}>
+                    <input
+                      type="checkbox"
+                      checked={!!settings[key]}
+                      onChange={(e) => setPrefs({ [key]: e.target.checked })}
+                    />
+                    {m}
+                  </label>
+                );
+              })}
+              <h3 className="row">
+                <ListChecks aria-hidden size={20} />
+                Как проверить
+              </h3>
+              <ul>
+                {p.acceptance.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+              <ProjectDraft id={p.id} title={p.title} />
+              <Link href={"/notes?project=" + p.id} className="textlink">
+                <NotebookPen size={18} /> Записать решение
+              </Link>
+            </article>
+          ))}
+        </div>
       </div>
     </div>
   );
 }
+const searchGroups = [
+  ["all", "Всё", LayoutGrid],
+  ["manual", "Программа", BookOpen],
+  ["learn", "Справочник", Compass],
+  ["practice", "Практика", SquareTerminal],
+  ["project", "Проекты", FolderGit2],
+  ["personal", "Личное", NotebookPen],
+  ["pages", "Разделы", FileText],
+] as const;
+type ResultGroup = (typeof searchGroups)[number][0];
+function resultGroup(href: string): ResultGroup {
+  if (href.startsWith("/manuals/")) return "manual";
+  if (href.startsWith("/learn/")) return "learn";
+  if (href.startsWith("/sandbox?") || href.startsWith("/practice#"))
+    return "practice";
+  if (href.startsWith("/projects#")) return "project";
+  if (href.startsWith("/review?") || href.startsWith("/notes?"))
+    return "personal";
+  return "pages";
+}
+const batch = 24;
 export function Search() {
-  const [query, set] = useState(""),
+  const [query, updateQuery] = useState(""),
     [notes, load] = useState<{ title: string; body: string; id: string }[]>([]),
     [cards, setCards] = useState<{ front: string; back: string; id: string }[]>(
       [],
@@ -1072,28 +1273,84 @@ export function Search() {
       ]),
     [notes, cards],
   );
-  const result = useMemo(() => searchEntries(index, query), [index, query]);
+  const [scope, updateScope] = useState<ResultGroup>("all");
+  const [limit, setLimit] = useState(batch);
+  const grid = useRef<HTMLDivElement>(null);
+  function set(value: string) {
+    updateQuery(value);
+    setLimit(batch);
+  }
+  function changeScope(value: ResultGroup) {
+    updateScope(value);
+    setLimit(batch);
+  }
+  const matches = useMemo(() => searchEntries(index, query), [index, query]);
+  const initial = scope === "all" && !query.trim();
+  const result = initial
+    ? matches.filter((hit) => resultGroup(hit.href) === "pages")
+    : scope === "all"
+      ? matches
+      : matches.filter((hit) => resultGroup(hit.href) === scope);
   return (
-    <div className="stack">
+    <div className={"stack " + css.space + " " + css.search}>
       <Heading title="Поиск">
         По урокам, заданиям, коду, проектам, заметкам и карточкам
       </Heading>
-      <input
-        className="field"
-        ref={input}
-        type="search"
-        aria-label="Поиск по академии"
-        value={query}
-        maxLength={180}
-        onChange={(e) => set(e.target.value)}
-        placeholder="Например, vector или поток"
-      />
+      <div className={css.find}>
+        <SearchIcon size={24} aria-hidden />
+        <input
+          className="field"
+          ref={input}
+          type="search"
+          aria-label="Поиск по академии"
+          value={query}
+          maxLength={180}
+          onChange={(e) => set(e.target.value)}
+          placeholder="Например, vector или поток"
+        />
+        <kbd aria-hidden="true">Ctrl K</kbd>
+      </div>
+      <div className={css.scopes} role="group" aria-label="Где искать">
+        {searchGroups.map(([key, title, Icon]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={scope === key}
+            className="btn"
+            onClick={() => changeScope(key)}
+          >
+            <Icon aria-hidden size={16} /> {title}
+            <span>
+              {key === "all"
+                ? matches.length
+                : matches.filter((hit) => resultGroup(hit.href) === key).length}
+            </span>
+          </button>
+        ))}
+      </div>
       {error && <p role="alert">{error}</p>}
+      {initial && (
+        <div className={css.ideas}>
+          <span>Попробуй найти</span>
+          {["Указатели", "CSS Grid", "Git", "Docker"].map((term) => (
+            <button
+              type="button"
+              key={term}
+              onClick={() => {
+                set(term);
+                input.current?.focus();
+              }}
+            >
+              {term}
+            </button>
+          ))}
+        </div>
+      )}
       <p role="status">
-        {query.trim()
-          ? `Результатов: ${result.length}.`
-          : "Введи несколько слов, чтобы сузить поиск."}
-        {result.length > 80 && " Показаны первые 80."}
+        {initial
+          ? "Быстрый переход к разделам"
+          : `Результатов: ${result.length}.`}
+        {result.length > limit && ` На экране: ${limit}.`}
       </p>
       {(notes.length === 1000 || cards.length === 1000) && (
         <p>
@@ -1101,16 +1358,66 @@ export function Search() {
           карточек.
         </p>
       )}
-      <div className="panel">
-        {!result.length && <p>Совпадений нет.</p>}
-        {result.slice(0, 80).map((r) => (
-          <Link className="unit" href={r.href} key={r.href} prefetch={false}>
-            <span className="kicker">{r.category}</span>
-            <strong>{r.title}</strong>
-            <ArrowRight className="push" size={18} />
-          </Link>
-        ))}
+      {!result.length && (
+        <div className="panel stack">
+          <h2>Совпадений нет.</h2>
+          <p>
+            {scope !== "all" && matches.length
+              ? "Проверь другие разделы или убери фильтр."
+              : "Сократи запрос или проверь написание."}
+          </p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (!matches.length) set("");
+              changeScope("all");
+              input.current?.focus();
+            }}
+          >
+            {matches.length ? "Искать везде" : "Сбросить поиск"}
+          </button>
+        </div>
+      )}
+      <div ref={grid} className={css.results}>
+        {result.slice(0, limit).map((r) => {
+          const group = resultGroup(r.href);
+          const Icon =
+            searchGroups.find(([key]) => key === group)?.[2] ?? FileText;
+          return (
+            <Link
+              className="unit"
+              href={r.href}
+              key={r.href}
+              prefetch={false}
+              data-kind={group}
+            >
+              <Icon aria-hidden size={21} />
+              <span>
+                <span className="kicker">{r.category}</span>
+                <strong>{r.title}</strong>
+              </span>
+              <ArrowRight aria-hidden className="push" size={18} />
+            </Link>
+          );
+        })}
       </div>
+      {result.length > limit && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setLimit(limit + batch);
+            requestAnimationFrame(() => {
+              grid.current
+                ?.querySelectorAll<HTMLAnchorElement>("a")
+                [limit]?.focus();
+            });
+          }}
+        >
+          Показать ещё · {Math.min(batch, result.length - limit)}
+        </button>
+      )}
     </div>
   );
 }

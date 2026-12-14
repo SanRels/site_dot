@@ -2,6 +2,18 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import {
+  FilePlus2,
+  FileText,
+  Eye,
+  LibraryBig,
+  FilePenLine,
+  Bold,
+  CodeXml,
+  List,
+  Heading2,
+} from "lucide-react";
+import css from "./Desk.module.css";
 import { projects } from "@/content/catalog";
 import { api, reason } from "./Studio";
 import { Heading, lessons, MarkdownText } from "./Learning";
@@ -176,24 +188,62 @@ function Editor({
     }
   }
   const source = sources().find((s) => s.id === note.id);
+  const textArea = useRef<HTMLTextAreaElement>(null);
+  const visibleNotes = notes.filter((n) =>
+    (n.title + " " + n.body)
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
+  );
+  function format(prefix: string, suffix: string, line: boolean) {
+    const target = textArea.current;
+    if (!target || target.disabled) return;
+    const start = target.selectionStart;
+    const end = target.selectionEnd;
+    const before = note.body.slice(0, start);
+    const insert =
+      line && before && !before.endsWith("\n") ? "\n" + prefix : prefix;
+    const body =
+      before +
+      insert +
+      note.body.slice(start, end) +
+      suffix +
+      note.body.slice(end);
+    if (body.length > 30000) {
+      info("Недостаточно места для разметки: максимум 30 000 знаков.");
+      return;
+    }
+    update({ ...note, body });
+    requestAnimationFrame(() => {
+      if (target.isConnected) {
+        target.focus();
+        target.setSelectionRange(start + insert.length, end + insert.length);
+      }
+    });
+  }
   return (
     <>
       {!embedded && (
         <Heading title="Заметки">
-          Текст в формате Markdown сохраняется автоматически через 0,8 секунды
-          после ввода. Для быстрого сохранения нажми Ctrl + S.
+          Автосохранение через 0,8 секунды после ввода. Сохранить сразу:{" "}
+          <kbd>Ctrl</kbd> + <kbd>S</kbd>.
         </Heading>
       )}
       <div className={embedded ? "stack" : "deskGrid"}>
         {!embedded && (
           <aside className="panel stack">
+            <h2 className="row">
+              <LibraryBig aria-hidden size={21} />
+              Мои записи{" "}
+              <small className="push">{ready ? notes.length : "…"}</small>
+            </h2>
             <button
-              className="btn"
+              className="btn primary"
               disabled={busy || !ready}
               onClick={() =>
                 open({ id: crypto.randomUUID(), title: "", body: "" })
               }
             >
+              <FilePlus2 aria-hidden size={17} />
               Новая заметка
             </button>
             <input
@@ -203,33 +253,35 @@ function Editor({
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
-            {notes
-              .filter((n) =>
-                (n.title + " " + n.body)
-                  .toLowerCase()
-                  .includes(filter.toLowerCase()),
-              )
-              .map((n) => (
-                <button
-                  key={n.id}
-                  className="btn"
-                  aria-pressed={n.id === note.id}
-                  disabled={busy}
-                  onClick={() => open(n)}
-                >
-                  {n.title}
-                </button>
-              ))}
+            {ready && !visibleNotes.length && (
+              <p>
+                {filter.trim()
+                  ? "Нет совпадений. Попробуй другое слово."
+                  : "Здесь появятся сохранённые заметки."}
+              </p>
+            )}
+            {visibleNotes.map((n) => (
+              <button
+                key={n.id}
+                className="btn"
+                aria-pressed={n.id === note.id}
+                disabled={busy}
+                onClick={() => open(n)}
+              >
+                <FileText size={17} aria-hidden />
+                <span>{n.title}</span>
+              </button>
+            ))}
           </aside>
         )}
-        <div className="stack">
+        <div className={embedded ? "stack" : css.paper}>
           {source && !embedded && (
             <Link className="textlink" href={source.href}>
               К материалу: {source.title}
             </Link>
           )}
           <fieldset
-            className="stack"
+            className={embedded ? "stack" : "panel stack"}
             disabled={busy || !ready}
             onKeyDown={(event) => {
               if ((event.ctrlKey || event.metaKey) && event.code === "KeyS") {
@@ -238,19 +290,73 @@ function Editor({
               }
             }}
           >
+            {!embedded && (
+              <div className="row spread">
+                <h2 className="row">
+                  <FilePenLine size={20} aria-hidden />
+                  Редактор
+                </h2>
+                <small>
+                  {note.body.length.toLocaleString("ru-RU")} / 30 000
+                </small>
+              </div>
+            )}
             <label>
               Заголовок
               <input
                 className="field"
                 maxLength={150}
+                placeholder={embedded ? undefined : "Как назвать заметку?"}
                 value={note.title}
                 onChange={(e) => update({ ...note, title: e.target.value })}
               />
             </label>
+            {!embedded && (
+              <div
+                className={css.format}
+                role="group"
+                aria-label="Разметка Markdown"
+              >
+                <button
+                  type="button"
+                  aria-label="Заголовок второго уровня"
+                  title="Заголовок второго уровня"
+                  onClick={() => format("## ", "", true)}
+                >
+                  <Heading2 size={18} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Полужирный"
+                  title="Полужирный"
+                  onClick={() => format("**", "**", false)}
+                >
+                  <Bold size={16} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Маркированный список"
+                  title="Маркированный список"
+                  onClick={() => format("- ", "", true)}
+                >
+                  <List size={18} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Блок кода"
+                  title="Блок кода"
+                  onClick={() => format("```\n", "\n```\n", true)}
+                >
+                  <CodeXml size={18} />
+                </button>
+                <small className="push">Markdown</small>
+              </div>
+            )}
             <label>
               Текст заметки
               <textarea
                 className="field"
+                ref={textArea}
                 maxLength={30000}
                 rows={embedded ? 7 : 12}
                 value={note.body}
@@ -281,10 +387,46 @@ function Editor({
               </span>
             </div>
           </fieldset>
-          {note.body && (
-            <div className="panel">
-              <div className="kicker">Предпросмотр</div>
-              <MarkdownText value={note.body} />
+          {(note.body || !embedded) && (
+            <div className={embedded ? "panel" : "panel " + css.preview}>
+              {embedded ? (
+                <div className="kicker">Предпросмотр</div>
+              ) : (
+                <h2 className="row">
+                  <Eye aria-hidden size={20} />
+                  Предпросмотр
+                </h2>
+              )}
+              {note.body ? (
+                <MarkdownText value={note.body} />
+              ) : (
+                <div className={css.empty}>
+                  <p>
+                    Начни писать в редакторе. Здесь сразу появится оформленный
+                    текст.
+                  </p>
+                  <dl>
+                    <dt>
+                      <code>## Тема</code>
+                    </dt>
+                    <dd>Подзаголовок</dd>
+                    <dt>
+                      <code>**слово**</code>
+                    </dt>
+                    <dd>
+                      <strong>Полужирный</strong>
+                    </dd>
+                    <dt>
+                      <code>- пункт</code>
+                    </dt>
+                    <dd>Элемент списка</dd>
+                    <dt>
+                      <code>{"`код`"}</code>
+                    </dt>
+                    <dd>Фрагмент кода</dd>
+                  </dl>
+                </div>
+              )}
             </div>
           )}
         </div>

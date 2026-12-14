@@ -214,9 +214,19 @@ export function Studio({ children }: { children: ReactNode }) {
   }, [reload]);
   useLayoutEffect(() => {
     function keyboard(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (
+        !e.defaultPrevented &&
+        !e.isComposing &&
+        !e.altKey &&
+        (e.ctrlKey || e.metaKey) &&
+        (e.code === "KeyK" || e.key.toLowerCase() === "k")
+      ) {
         e.preventDefault();
-        router.push("/search");
+        if (path === "/search")
+          document
+            .querySelector<HTMLElement>("main input[type=search]")
+            ?.focus();
+        else router.push("/search");
         setMenu(false);
       }
       if (e.key === "Escape" && !e.defaultPrevented) {
@@ -226,7 +236,7 @@ export function Studio({ children }: { children: ReactNode }) {
     }
     window.addEventListener("keydown", keyboard);
     return () => window.removeEventListener("keydown", keyboard);
-  }, [router, focus, setPrefs]);
+  }, [path, router, focus, setPrefs]);
   const p = store.settings;
   useEffect(() => {
     document.documentElement.style.fontSize =

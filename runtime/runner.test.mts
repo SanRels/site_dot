@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { configuredImage, labCommands, labScript, runCpp, runDevOps, runtimeStatus, validLabCommands } from "../src/server/runtime/runner.ts";
+import { validStandard, configuredImage, labCommands, labScript, runCpp, runDevOps, runtimeStatus, validLabCommands } from "../src/server/runtime/runner.ts";
 
 test("по умолчанию исполнение закрыто", async () => {
   delete process.env.ACADEMY_RUNTIME_ENABLED;
@@ -31,4 +31,18 @@ test("DevOps проверяет реальный отчёт, а не тольк�
   assert.match(script, /sort > report\.txt/);
   assert.match(script, /if cmp -s report\.txt \.expected\.txt; then .+TEST_MARKER/);
   assert.doesNotMatch(labScript(["check", "ls"], "TEST_MARKER"), /TEST_MARKER/);
+});
+
+test("стандарт C++ выбирается из ограниченного списка", () => {
+  assert.equal(validStandard("c++17"), true);
+  assert.equal(validStandard("c++20"), true);
+  assert.equal(validStandard("c++03"), false);
+  assert.equal(validStandard(null), false);
+});
+
+test("заранее отменённый запуск не начинает работу", async () => {
+  const signal = AbortSignal.abort();
+  const stopped = { available: false, reason: "Запуск отменён." };
+  assert.deepEqual(await runCpp("int main() {}", "", "run", "c++17", signal), stopped);
+  assert.deepEqual(await runDevOps(["ls"], signal), stopped);
 });

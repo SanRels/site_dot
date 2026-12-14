@@ -16,10 +16,19 @@ type ProcessResult = {
   durationMs: number; timedOut: boolean; outputLimited: boolean;
 };
 
-function processRun(args: string[], input: string, ms: number): Promise<ProcessResult> {
+export const cppStandards = ["c++17", "c++20"] as const;
+export type CppStandard = typeof cppStandards[number];
+export function validStandard(value: unknown): value is CppStandard {
+  return cppStandards.some((standard) => standard === value);
+}
+
+function processRun(args: string[], input: string, ms: number, signal?: AbortSignal): Promise<ProcessResult> {
   return new Promise((resolve) => {
     const start = Date.now();
     const child = spawn(PODMAN, args, { ...options, stdio: ["pipe", "pipe", "pipe"] });
+    const stop = () => { child.kill("SIGKILL"); };
+    signal?.addEventListener("abort", stop, { once: true });
+    if (signal?.aborted) stop();
     const output: Record<"stdout" | "stderr", Buffer[]> = { stdout: [], stderr: [] };
     let used = 0, timedOut = false, outputLimited = false, failed = false;
     const timeout = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, ms);
@@ -35,6 +44,7 @@ function processRun(args: string[], input: string, ms: number): Promise<ProcessR
     child.on("error", () => { failed = true; });
     child.on("close", (exitCode) => {
       clearTimeout(timeout);
+      signal?.removeEventListener("abort", stop);
       resolve({
         stdout: Buffer.concat(output.stdout).toString("utf8"),
         stderr: failed ? "Podman недоступен." : Buffer.concat(output.stderr).toString("utf8"),
@@ -79,11 +89,16 @@ function containerArgs(name: string, image: string, script: string, allowExec: b
       ];
 }
 
-export async function runCpp(source: string, stdin: string, action: "compile" | "run") {
+const cancelled = { available: false as const, reason: "Запуск отменён." };
+
+export async function runCpp(source: string, stdin: string, action: "compile" | "run", standard: CppStandard = "c++20", signal?: AbortSignal) {
+  if (!validStandard(standard)) return { available: false as const, reason: "Выберите C++17 или C++20." };
+  if (signal?.aborted) return cancelled;
   if (busy) return { available: false as const, reason: "Среда занята. Повторите после завершения запуска." };
   busy = true;
   try {
     const status = await runtimeStatus();
+    if (signal?.aborted) return cancelled;
     if (!status.available) return status;
     const name = "dev-academy-" + randomUUID();
     let result: ProcessResult;
@@ -92,13 +107,14 @@ export async function runCpp(source: string, stdin: string, action: "compile" | 
         "set -eu",
         "IFS= read -r source; printf '%s' \"$source\" | base64 -d > /work/main.cpp",
         "cat > /work/stdin",
-        "if ! timeout -k 1s 9s g++ -std=c++20 -Wall -Wextra -pedantic /work/main.cpp -o /work/program; then exit 90; fi",
+        `if ! timeout -k 1s 9s g++ -std=${standard} -Wall -Wextra -pedantic /work/main.cpp -o /work/program; then exit 90; fi`,
         ...(action === "run" ? ["exec timeout -k 1s 3s /work/program </work/stdin"] : []),
       ].join("\n");
-      result = await processRun(containerArgs(name, status.image, script, true), Buffer.from(source).toString("base64") + "\n" + stdin, 15_000);
+      result = await processRun(containerArgs(name, status.image, script, true), Buffer.from(source).toString("base64") + "\n" + stdin, 15_000, signal);
     } finally {
       await processRun(["rm", "--force", "--ignore", name], "", 2500);
     }
+    if (signal?.aborted) return cancelled;
     const phase = result.exitCode === 90 ? "compile" : action;
     return { available: true as const, ...result, phase, timedOut: result.timedOut || result.exitCode === 124 };
   } finally { busy = false; }
@@ -135,21 +151,24 @@ export function labScript(history: readonly LabCommand[], marker: string) {
   ].join("\n");
 }
 
-export async function runDevOps(history: readonly LabCommand[]) {
+export async function runDevOps(history: readonly LabCommand[], signal?: AbortSignal) {
+  if (signal?.aborted) return cancelled;
   if (!validLabCommands(history)) return { available: false as const, reason: "В лаборатории разрешены только перечисленные команды." };
   if (busy) return { available: false as const, reason: "Среда занята. Повторите после завершения запуска." };
   busy = true;
   try {
     const status = await runtimeStatus();
+    if (signal?.aborted) return cancelled;
     if (!status.available) return status;
     const name = "dev-academy-lab-" + randomUUID();
     const marker = "ACADEMY_COMPLETED_" + randomUUID();
     let result: ProcessResult;
     try {
-      result = await processRun(containerArgs(name, status.image, labScript(history, marker), false), "", 8_000);
+      result = await processRun(containerArgs(name, status.image, labScript(history, marker), false), "", 8_000, signal);
     } finally {
       await processRun(["rm", "--force", "--ignore", name], "", 2500);
     }
+    if (signal?.aborted) return cancelled;
     const completed = result.exitCode === 0 && result.stdout.split("\n").includes(marker);
     return { available: true as const, ...result, stdout: result.stdout.split("\n").filter((line) => line !== marker).join("\n"), phase: "lab" as const, completed };
   } finally { busy = false; }

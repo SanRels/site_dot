@@ -16,7 +16,7 @@ export const POST = endpoint(async (request) => {
  if(grading)throw new InputError("Другая проверка уже выполняется.",429);
  grading=true;
  try{
-   const result=await gradeCpp([lab.sample,...lab.cases],(input)=>runCpp(source,input,"run"));
+   const result=await gradeCpp([lab.sample,...lab.cases],(input)=>runCpp(source,input,"run","c++20",request.signal));
    return json(result,result.available?200:503);
  }finally{ grading=false; }
 });

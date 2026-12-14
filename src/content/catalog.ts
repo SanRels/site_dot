@@ -1,3 +1,6 @@
+import { cppPath4 } from "./cpp-path4";
+import { webPath4 } from "./web-path4";
+import { opsPath4 } from "./ops-path4";
 import { withGuidance } from "./guidance";
 import { frontendPlus } from "./frontend-plus";
 import { opsPlus } from "./ops-plus";
@@ -67,7 +70,7 @@ export const tracks: Track[] = withGuidance([
       ...intermediate.cpp,
       ...advanced.cpp,
       ...applied.cpp,
-      ...engineering.cpp, lowerBound, ...cppPlus
+      ...engineering.cpp, lowerBound, ...cppPlus, ...cppPath4
     ]
   },
   {
@@ -91,7 +94,7 @@ export const tracks: Track[] = withGuidance([
       ...intermediate.frontend, microtask,
       ...advanced.frontend,
       ...applied.frontend,
-      ...engineering.frontend, ...frontendPlus
+      ...engineering.frontend, ...frontendPlus, ...webPath4
     ]
   },
   {
@@ -115,7 +118,7 @@ export const tracks: Track[] = withGuidance([
       ...intermediate.devops,
       ...advanced.devops,
       ...applied.devops,
-      ...engineering.devops, ...opsPlus
+      ...engineering.devops, ...opsPlus, ...opsPath4
     ]
   }
 ]);

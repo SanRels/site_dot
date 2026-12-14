@@ -41,14 +41,14 @@ test("главная: реальный прогресс, сохранённый 
   ) {
     await expect(
       page.getByRole("link", { name: "Начать обучение", exact: true }),
-    ).toHaveAttribute("href", "/manuals");
+    ).toHaveAttribute("href", "/course");
   }
   for (const entry of tracks) {
     await expect(
       page
         .locator("#directions")
         .getByRole("link", { name: entry.title, exact: true }),
-    ).toHaveAttribute("href", "/manuals/" + entry.id);
+    ).toHaveAttribute("href", "/course/" + entry.id);
   }
   await page.goto("/settings");
   await page.getByRole("button", { name: "Без 3D", exact: true }).click();

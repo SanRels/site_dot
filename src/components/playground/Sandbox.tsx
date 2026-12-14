@@ -18,6 +18,7 @@ import {
   Terminal,
 } from "lucide-react";
 import Editor from "./Editor";
+import MentorDock from "@/components/mentor/MentorDock";
 import { Environment, useRuntimeStatus } from "./Environment";
 import DevOpsLab from "./DevOpsLab";
 import CppLab from "./CppLab";
@@ -236,7 +237,7 @@ function Playground({
         <SaveStatus drafts={drafts} />
       </div>
     );
-  return (
+  const surface = (
     <section
       className={css.shell}
       data-environment={mode}
@@ -670,5 +671,13 @@ function Playground({
         )}
       </div>
     </section>
+  );
+  return (
+    <MentorDock
+      track={mode}
+      title={"Песочница: " + (tabs.find(({ id }) => id === mode)?.name ?? "")}
+    >
+      {surface}
+    </MentorDock>
   );
 }

@@ -33,6 +33,8 @@ export type Block = {
     criteria: string[];
     /** Разбор тренировки, не решение варианта из методички. */
     solution: string;
+    /** Проверяется только однозначный результат. Не заменяет запуск кода и защиту. */
+    verify?: { prompt: string; expected: string[]; explanation: string };
   };
   mistakes: string[];
   /** Только проверенные работы того же направления, без межкурсовых переходов. */

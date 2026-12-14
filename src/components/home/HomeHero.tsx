@@ -127,18 +127,29 @@ export default function HomeHero() {
   const unfinished = index.filter(({ lesson }) => !passed.has(lesson.id));
   const retry = unfinished.filter(({ lesson }) => recent.has(lesson.id)).length;
   const previous = index.find(({ href }) => href === settings.lastLesson);
+  const newPath =
+    typeof settings.lastLesson === "string" &&
+    /^\/course\/(?:cpp|frontend|devops)\/[a-z0-9-]+\/[a-z0-9-]+$/.test(
+      settings.lastLesson,
+    )
+      ? settings.lastLesson
+      : null;
   const currentTrack = previous?.track.id ?? attempts[0]?.trackId;
   const next =
     unfinished.find(({ href }) => href === previous?.href) ??
     unfinished.find(({ track }) => track.id === currentTrack) ??
     unfinished[0];
   const manual = findWork(settings.lastLesson);
-  const returning = Boolean(manual || previous || attempts.length || finished);
-  const nextHref = manual
-    ? workHref(manual)
-    : loaded && returning
-      ? (next?.href ?? "/review")
-      : "/manuals";
+  const returning = Boolean(
+    newPath || manual || previous || attempts.length || finished,
+  );
+  const nextHref =
+    newPath ??
+    (manual
+      ? workHref(manual)
+      : loaded && returning
+        ? (next?.href ?? "/review")
+        : "/course");
   const progress = index.length
     ? Math.min(
         unfinished.length ? 99 : 100,
@@ -211,14 +222,14 @@ export default function HomeHero() {
             ) : (
               <Repeat2 aria-hidden size={17} />
             )}
-            {!next && !manual
+            {!next && !manual && !newPath
               ? "Повторить материал"
               : returning
                 ? "Продолжить обучение"
                 : "Начать обучение"}
             <ArrowRight aria-hidden size={17} />
           </Link>
-          <Link className={styles.secondary} href="/manuals">
+          <Link className={styles.secondary} href="/course">
             <Map aria-hidden size={18} />
             Карта обучения
           </Link>
@@ -239,7 +250,7 @@ export default function HomeHero() {
         <Link className={styles.widget} href={nextHref}>
           <h2>
             {loaded
-              ? !next && !manual
+              ? !next && !manual && !newPath
                 ? "Повторение"
                 : returning
                   ? "Продолжить обучение"
@@ -330,7 +341,7 @@ export default function HomeHero() {
         </Link>
         <div className={styles.widget} id="directions">
           <h2>
-            <Link href="/manuals">
+            <Link href="/course">
               Направления обучения
               <ArrowUpRight aria-hidden size={18} />
             </Link>
@@ -341,7 +352,7 @@ export default function HomeHero() {
               return (
                 <Link
                   key={id}
-                  href={"/manuals/" + id}
+                  href={"/course/" + id}
                   data-track={id}
                   aria-label={title}
                 >

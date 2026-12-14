@@ -405,17 +405,37 @@ export function LessonView({
     </div>
   );
 }
-export function Practice() {
+type CoursePracticeLink = {
+  track: CourseTrack;
+  href: string;
+  title: string;
+  module: string;
+};
+export function Practice({ blocks = [] }: { blocks?: CoursePracticeLink[] }) {
   const raw = useSearchParams().get("track");
   const initial = isCourseTrack(raw) ? raw : "all";
-  return <PracticeDesk key={initial} initial={initial} />;
+  return <PracticeDesk key={initial} initial={initial} blocks={blocks} />;
 }
-function PracticeDesk({ initial }: { initial: CourseTrack | "all" }) {
+function PracticeDesk({
+  initial,
+  blocks,
+}: {
+  initial: CourseTrack | "all";
+  blocks: CoursePracticeLink[];
+}) {
   const { completed, settings, setPrefs, attempts } = useAcademy();
   const [filter, select] = useState<string>(initial),
     [status, mark] = useState("all"),
     [q, set] = useState("");
   const [unfolded, expand] = useState(false);
+  const [courseOpened, toggleCourse] = useState(false);
+  const courseItems = blocks.filter(
+    (item) =>
+      (filter === "all" || item.track === filter) &&
+      (item.title + " " + item.module)
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()),
+  );
   const practiceSearch = useRef<HTMLInputElement>(null);
   const filtered = lessons.filter(
     ({ lesson: l, track }) =>
@@ -510,6 +530,37 @@ function PracticeDesk({ initial }: { initial: CourseTrack | "all" }) {
           ))}
         </div>
       </section>
+      {status === "all" && courseItems.length > 0 && (
+        <section className="panel stack" aria-label="Практика новой программы">
+          <div className="row spread">
+            <h2>Практика новой программы</h2>
+            <button
+              type="button"
+              className="btn"
+              aria-expanded={courseOpened}
+              onClick={() => toggleCourse(!courseOpened)}
+            >
+              {courseOpened ? "Свернуть" : "Показать блоки"} (
+              {courseItems.length})
+            </button>
+          </div>
+          <p>
+            Примеры, проверки и задания привязаны к конкретным блокам. Ниже
+            отдельно сохранены тренажёры прежней программы.
+          </p>
+          {courseOpened && (
+            <ul>
+              {courseItems.map((item) => (
+                <li key={item.href}>
+                  <Link className="textlink" href={item.href + "#practice"}>
+                    {item.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <PracticeLabs grouped query={q} status={status} track={filter} />
       {(filter === "all" || filter === "devops") &&
         status === "all" &&
@@ -707,7 +758,9 @@ function Evidence() {
     </section>
   );
 }
-export function Progress() {
+export function Progress({
+  courseOverview,
+}: { courseOverview?: ReactNode } = {}) {
   const { attempts, completed, ready, settings } = useAcademy();
   const total = lessons.filter((l) => completed.includes(l.lesson.id)).length;
   return (
@@ -716,6 +769,7 @@ export function Progress() {
         {ready ? total : "…"} из {lessons.length} опубликованных уроков зачтено
         по контрольным вопросам. Это не оценка профессионального уровня.
       </Heading>
+      {courseOverview}
       <ManualProgress />
       <div className={css.metrics}>
         {[

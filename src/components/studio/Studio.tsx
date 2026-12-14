@@ -83,7 +83,7 @@ export function reason(e: unknown) {
 }
 const links = [
   { href: "/", title: "Главная", Icon: House },
-  { href: "/manuals", title: "Обучение", Icon: GraduationCap },
+  { href: "/course", title: "Обучение", Icon: GraduationCap },
   { href: "/practice", title: "Практика", Icon: PanelsTopLeft },
   { href: "/sandbox", title: "Песочница", Icon: TerminalSquare },
   { href: "/projects", title: "Проекты", Icon: Boxes },
@@ -98,6 +98,11 @@ const links = [
 // trusted navigation target; never pass arbitrary stored strings to the router.
 function restorable(route: unknown): route is string {
   if (typeof route !== "string" || route.length > 300) return false;
+  // The new route validates the exact track/module/block relationship on entry.
+  if (
+    /^\/course(?:\/(?:cpp|frontend|devops)(?:\/[a-z0-9-]+){0,2})?$/.test(route)
+  )
+    return true;
   if (
     route === "/manuals" ||
     tracks.some((t) => route === "/manuals/" + t.id) ||
@@ -111,7 +116,7 @@ function restorable(route: unknown): route is string {
     )
   )
     return true;
-  return /^\/(?:notes|projects|practice|review|mentor|sandbox)(?:\?(?:track|exercise|lesson|project|id)=[a-zA-Z0-9_-]+(?:&(?:track|exercise|lesson|project|id)=[a-zA-Z0-9_-]+)*)?$/.test(
+  return /^\/(?:notes|projects|practice|review|mentor|sandbox)(?:\?(?:track|exercise|lesson|project|id|card|session|work)=[a-zA-Z0-9_-]+(?:&(?:track|exercise|lesson|project|id|card|session|work)=[a-zA-Z0-9_-]+)*)?$/.test(
     route,
   );
 }
@@ -141,7 +146,9 @@ function Session() {
         : null;
     if (lastSession && lastSession !== settings.lastSession) {
       void setPrefs(
-        path.startsWith("/learn/") || findWork(path)
+        path.startsWith("/learn/") ||
+          path.startsWith("/course/") ||
+          findWork(path)
           ? { lastSession, lastLesson: path }
           : { lastSession },
       );
@@ -160,6 +167,7 @@ export function Studio({ children }: { children: ReactNode }) {
     store.settings.focus === true &&
     (path.startsWith("/learn/") ||
       path.startsWith("/manuals/") ||
+      path.startsWith("/course/") ||
       path === "/sandbox");
   const writes = useRef(Promise.resolve(true));
   const pending = useRef<Preferences>({});

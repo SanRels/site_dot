@@ -7,6 +7,13 @@ export type Fragment = {
 // Ordered, bounded expressions for the teaching vocabulary, not a Markdown
 // parser. Surrounding words (including Cyrillic) are never split into tokens.
 const known = [
+  // Короткое выражение или группа операторов C++ из вопроса. Включаем
+  // разделители и пробелы в один фрагмент, но не соседний русский текст.
+  // Длина ограничена, переносы строк и разметку разбираем отдельно.
+  /(?:const )?(?:int|unsigned|char|double|float|bool|auto|void|std::string)[*&]{0,2} [A-Za-z_][\w \t,:;.=+*/%&|!{}()[\]<>?-]{0,140};/,
+  /(?:std::(?:cout|cin|cerr)|for|if|return) [\w \t,:.=+*/%&|!{}()[\]<>?-]{1,120};/,
+  /(?:[&*])?[A-Za-z_]\w{0,31} (?:==|!=|<=|>=|=|<|>) (?:[&*])?[A-Za-z_0-9]\w{0,31}(?: (?:&&|\|\|) [A-Za-z_]\w{0,31} (?:==|!=|<=|>=|<|>) -?\d{1,12})?;?/,
+  /(?:\+\+|--)[A-Za-z_]\w{0,31};?/,
   /<\/?[A-Za-z][\w-]*(?:\s+[^<>\n]{1,140})?\/?>/,
   /(?:id|name|for|href|src|type|class|lang|action|alt)=(?:"[^"\n]{0,100}"|'[^'\n]{0,100}')/,
   /(?:\.\.\/|[A-Za-z0-9_-]+\/){0,5}[\w-]+\.(?:html?|css|scss|js|cpp|hpp|md|jpg|png|svg|txt|yaml|yml|sh|h)/i,

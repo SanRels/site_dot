@@ -1,3 +1,16 @@
+import {
+  CourseHome,
+  CourseLesson,
+  CourseMap,
+  CourseOverview,
+} from "@/components/course/Course";
+import {
+  courseBlocks,
+  courseTracks,
+  isCourseTrack,
+  locateCourseBlock,
+  modulesFor,
+} from "@/content/course";
 import { notFound } from "next/navigation";
 import { Manuals } from "@/components/manuals/Manuals";
 import { subjects, worksOf } from "@/content/manuals";
@@ -13,6 +26,7 @@ import {
 } from "@/components/studio/Learning";
 import { Notes, Settings, Review, Mentor } from "@/components/studio/Tools";
 import Sandbox from "@/components/playground/Sandbox";
+import MentorDock from "@/components/mentor/MentorDock";
 export default async function Page({
   params,
 }: {
@@ -20,6 +34,44 @@ export default async function Page({
 }) {
   const { path = [] } = await params;
   const [route, trackId, lessonId] = path;
+  if (route === "course") {
+    if (path.length === 1) return <CourseHome />;
+    if (!isCourseTrack(trackId) || path.length > 4) notFound();
+    if (path.length === 2) return <CourseMap track={trackId} key={trackId} />;
+    const selectedModule = modulesFor(trackId).find(
+      ({ id }) => id === lessonId,
+    );
+    if (!selectedModule) notFound();
+    if (path.length === 3)
+      return (
+        <CourseMap
+          track={trackId}
+          module={selectedModule}
+          key={selectedModule.id}
+        />
+      );
+    const entry = locateCourseBlock(trackId, path[3]);
+    if (!entry || entry.module.id !== selectedModule.id) notFound();
+    return (
+      <CourseLesson
+        track={trackId}
+        entry={entry}
+        key={entry.block.id}
+        mentor={(content) => (
+          <MentorDock
+            track={trackId}
+            lessonId={entry.block.id}
+            title={entry.block.title}
+            module={entry.module.title}
+            task={entry.block.practice.task}
+            theory={entry.block.theory}
+          >
+            {content}
+          </MentorDock>
+        )}
+      />
+    );
+  }
   if (route === "manuals") {
     if (path.length === 1) return <Manuals />;
     const track = tracks.find((t) => t.id === trackId);
@@ -34,7 +86,17 @@ export default async function Page({
     const work = worksOf(subject).find((w) => w.id === path[3]);
     if (!work) notFound();
     return (
-      <Manuals track={track.id} subject={subject} work={work} key={work.id} />
+      <MentorDock
+        track={track.id}
+        lessonId={work.id}
+        title={work.title}
+        module={subject.title}
+        task={work.task}
+        theory={[work.theory]}
+        key={work.id}
+      >
+        <Manuals track={track.id} subject={subject} work={work} />
+      </MentorDock>
     );
   }
   if (route === "learn" && trackId && path.length <= 3) {
@@ -43,7 +105,19 @@ export default async function Page({
     if (!lessonId) return <Roadmap track={track} />;
     const lesson = track.lessons.find((l) => l.id === lessonId);
     if (!lesson) notFound();
-    return <LessonView track={track} lesson={lesson} key={lesson.id} />;
+    return (
+      <MentorDock
+        track={track.id}
+        lessonId={lesson.id}
+        title={lesson.title}
+        module="Справочник"
+        task={lesson.exercise.prompt}
+        theory={[lesson.body]}
+        key={lesson.id}
+      >
+        <LessonView track={track} lesson={lesson} />
+      </MentorDock>
+    );
   }
   if (path.length > 1) notFound();
   switch (route) {
@@ -61,7 +135,18 @@ export default async function Page({
         </div>
       );
     case "practice":
-      return <Practice />;
+      return (
+        <Practice
+          blocks={courseTracks.flatMap((track) =>
+            courseBlocks(track).map(({ block, module, href }) => ({
+              track,
+              href,
+              title: block.title,
+              module: module.title,
+            })),
+          )}
+        />
+      );
     case "projects":
       return <Projects />;
     case "notes":
@@ -73,7 +158,7 @@ export default async function Page({
     case "mentor":
       return <Mentor />;
     case "progress":
-      return <Progress />;
+      return <Progress courseOverview={<CourseOverview />} />;
     case "search":
       return <Search />;
     default:

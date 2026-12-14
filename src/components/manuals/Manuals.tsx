@@ -216,6 +216,22 @@ export function Manuals({
           Справочник
         </Link>
       </div>
+      {track === "devops" && (
+        <aside
+          className="panel stack"
+          aria-label="Архив прежней программы DevOps"
+        >
+          <strong>Архив курса DevOps</strong>
+          <p>
+            Прежние материалы, журнал и отметки сохранены. Для последовательного
+            обучения используй новую программу. Отметки старых работ не
+            засчитываются в ней автоматически.
+          </p>
+          <Link className="textlink" href="/course/devops">
+            Перейти в новый курс DevOps <ArrowRight size={17} aria-hidden />
+          </Link>
+        </aside>
+      )}
       {subject && subject.id !== "devops" && !work && list.length ? (
         <CourseMap
           id={subject.id}
@@ -245,6 +261,16 @@ export function Manuals({
               )}
             </p>
           </header>
+          {!work && (
+            <Link
+              className="btn primary"
+              href={track ? "/course/" + track : "/course"}
+            >
+              {track === "devops"
+                ? "Открыть новый курс DevOps"
+                : "Учебные блоки нового курса"}
+            </Link>
+          )}
           {recent &&
             !work &&
             (!track ||

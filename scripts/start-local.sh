@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-usage() { printf '%s\n' 'Использование: ./start.sh [--open | --no-open | --install-shortcut | --restore <снимок.sqlite>]' 'Для изменения первого порта: ACADEMY_PORT=3030 ./start.sh'; }
+usage() { printf '%s\n' 'Использование: ./start.sh [--open | --no-open | --doctor | --install-shortcut | --restore <снимок.sqlite>]' 'Для изменения первого порта: ACADEMY_PORT=3030 ./start.sh'; }
 mode="${1:-}"
 recovery=""
 if [[ "$mode" == --restore && $# == 2 && -n "$2" ]]; then
   recovery="$2"; mode=--open
 elif (($# > 1)); then usage; exit 2
+fi
+# До local-common.sh: не создаём каталог XDG, блокировку, базу или кэш.
+if [[ "$mode" == --doctor ]]; then
+  unset NODE_OPTIONS NODE_PATH NODE_COMPILE_CACHE NODE_DEBUG NODE_USE_ENV_PROXY
+  if ! command -v node >/dev/null || ! node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>24||(a===24&&b>=14)?0:1)' 2>/dev/null; then
+    printf '%s\n' 'Блокер запуска: нужен Node.js 24.14 или новее. В Arch/Omarchy проверьте пакеты nodejs и npm (10+).' >&2
+    exit 1
+  fi
+  exec node scripts/doctor.mjs
 fi
 case "$mode" in ""|--open|--no-open|--install-shortcut) ;; --help|-h) usage; exit 0 ;; *) usage >&2; exit 2 ;; esac
 source scripts/local-common.sh

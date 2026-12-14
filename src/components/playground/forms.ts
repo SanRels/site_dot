@@ -141,7 +141,7 @@ export const forms = {
   <input id="news" type="checkbox" name="news" required>
 </form>`,
     [
-      "Оставь два флажка с раздельными текстовыми подписями. Ни один не выбран при открытии или после сброса. Без подтверждения правил форма не должна проходить проверку. Подписка на новости добровольная.",
+      "Оставь два флажка с раздельными текстовыми подписями. В исходном состоянии оба сняты. Без подтверждения правил форма не должна проходить проверку. Подписка на новости добровольная.",
       "Для подтверждения правил передавай rules=yes, для подписки — news=weekly. Выбери только новости: в FormData попадёт news=weekly, но форма должна остаться невалидной.",
     ],
     [
@@ -161,7 +161,7 @@ export const forms = {
   </select>
 </form>`,
     [
-      "Настрой обязательный список с множественным выбором. Языки должны передаваться как ru, en, de в порядке разметки. По умолчанию и после сброса выбраны только русский и немецкий.",
+      "Настрой обязательный список с множественным выбором. Языки должны передаваться как ru, en, de в порядке разметки. В исходном состоянии выбраны только русский и немецкий.",
       "Сними все отметки: браузер должен отклонить пустой выбор. Выбери английский, потом русский: FormData должен содержать две записи lang — сначала ru, затем en.",
     ],
     [
@@ -346,10 +346,15 @@ export function evaluateForm(id: FormId, html: string): string[] {
     news.checked = false;
     if (!form.checkValidity() || !matches(form, [["rules", "yes"]]))
       return ["Прочитав правила, пользователь может продолжить без подписки."];
-    form.reset();
-    return !form.checkValidity() && matches(form, [])
+    // reset() may do nothing in a document without a browsing context.
+    // Verify declared defaults and fresh native state, not a reset event.
+    const original = isolatedForm(html);
+    return inputs.every((field) => !field.defaultChecked) &&
+      original &&
+      !original.checkValidity() &&
+      matches(original, [])
       ? []
-      : ["Сброс должен убрать обе отметки."];
+      : ["Проверь исходные значения: оба флажка должны быть сняты."];
   }
   if (id === "select-languages") {
     const field = form.querySelector<HTMLSelectElement>("select#lang");
@@ -401,10 +406,15 @@ export function evaluateForm(id: FormId, html: string): string[] {
       return [
         "Проверь повторяющиеся записи lang: ru, затем en, независимо от порядка кликов.",
       ];
-    form.reset();
-    return matches(form, defaults)
+    const original = isolatedForm(html);
+    return options.every(
+      (option, index) => option.defaultSelected === (index !== 1),
+    ) &&
+      original &&
+      original.checkValidity() &&
+      matches(original, defaults)
       ? []
-      : ["После сброса должны вернуться исходные два варианта."];
+      : ["Проверь исходные значения: отметь только русский и немецкий."];
   }
   if (id === "multiple-tags") {
     if (

@@ -15,12 +15,14 @@ import {
   Bookmark,
   Copy,
 } from "lucide-react";
+import { kits, checkSummary } from "@/content/project-kits";
 import { tracks, projects, type Lesson, type Track } from "@/content/catalog";
 import { useDraft, SaveStatus } from "./Draft";
 import { Workspace } from "./Workspace";
 import { PracticeLabs, labs, labHref } from "./PracticeLabs";
 import HomeHero from "@/components/home/HomeHero";
 import VisualLab from "@/components/visuals/VisualLab";
+import Walkthrough from "@/components/visuals/Walkthroughs";
 import { api, reason, useAcademy } from "./Studio";
 export const lessons = tracks.flatMap((track) =>
   track.lessons.map((lesson) => ({
@@ -136,18 +138,14 @@ function Continue() {
   );
 }
 export function Dashboard({ coursesOnly = false }: { coursesOnly?: boolean }) {
+  if (!coursesOnly) return <HomeHero />;
   return (
     <div className="stack">
-      {coursesOnly ? (
-        <Heading title="Направления">
-          Начни с интересующей темы. Каждый маршрут можно пройти отдельно.
-        </Heading>
-      ) : (
-        <HomeHero />
-      )}
+      <Heading title="Направления">
+        Начни с интересующей темы. Каждый маршрут можно пройти отдельно.
+      </Heading>
       <section id="directions" className="stack">
         <div className="row spread">
-          {!coursesOnly && <h2>Направления</h2>}
           <Continue />
         </div>
         <Courses />
@@ -377,6 +375,7 @@ export function LessonView({
               </pre>
             </div>
           )}
+          <Walkthrough key={lesson.id} lesson={lesson.id} />
           <Task track={track} lesson={lesson} next={track.lessons[pos + 1]} />
         </article>
       </Workspace>
@@ -613,6 +612,211 @@ function ProjectDraft({ id, title }: { id: string; title: string }) {
     </div>
   );
 }
+function ProjectFile({
+  id,
+  name,
+  starter,
+}: {
+  id: string;
+  name: string;
+  starter: string;
+}) {
+  const draft = useDraft<string>(
+    "workfile." + id + "." + name,
+    starter,
+    (value) => typeof value === "string" && value.length <= 64000,
+  );
+  const [report, setReport] = useState<{
+    raw: string;
+    issues: string[];
+  } | null>(null);
+  const canCheck = id === "capstone-telemetry" && name === "summary.json";
+  function download() {
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(
+      new Blob([draft.value], { type: "text/plain;charset=utf-8" }),
+    );
+    link.href = url;
+    link.download = name;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  return (
+    <div className="stack">
+      <label>
+        <strong>{name}</strong>
+        <textarea
+          className="field"
+          rows={10}
+          value={draft.value}
+          maxLength={64000}
+          spellCheck={false}
+          aria-label={"Файл проекта: " + name}
+          disabled={!draft.ready}
+          style={{
+            fontFamily: "monospace",
+            whiteSpace: "pre",
+            overflow: "auto",
+          }}
+          onChange={(event) => {
+            draft.change(event.target.value);
+            setReport(null);
+          }}
+        />
+      </label>
+      <SaveStatus drafts={[draft]} />
+      <div className="row">
+        <button
+          className="btn"
+          type="button"
+          disabled={!draft.ready}
+          onClick={download}
+        >
+          Скачать файл
+        </button>
+        <button
+          className="btn"
+          type="button"
+          disabled={!draft.ready || draft.value === starter}
+          onClick={() => {
+            if (
+              confirm("Заменить изменения в " + name + " исходным шаблоном?")
+            ) {
+              draft.change(starter);
+              setReport(null);
+            }
+          }}
+        >
+          Вернуть шаблон
+        </button>
+      </div>
+      {canCheck && (
+        <>
+          <p>
+            Вставь JSON-ответ своего сервиса на исходный readings.csv. Проверка
+            сверяет только данные, не запускает код и не подтверждает работу
+            всего проекта.
+          </p>
+          <button
+            className="btn primary"
+            type="button"
+            disabled={!draft.ready}
+            onClick={() =>
+              setReport({ raw: draft.value, issues: checkSummary(draft.value) })
+            }
+          >
+            Сверить сводку
+          </button>
+          {report && report.raw === draft.value && (
+            <div role="status">
+              {report.issues.length ? (
+                <ul>
+                  {report.issues.map((issue) => (
+                    <li key={issue}>{issue}</li>
+                  ))}
+                </ul>
+              ) : (
+                <strong className="correct">
+                  Поля сводки совпали с контрольными значениями обоих устройств.
+                </strong>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+function ProjectGuide({ id }: { id: string }) {
+  const kit = kits[id];
+  const [name, select] = useState(Object.keys(kit.files)[0]);
+  const [hint, reveal] = useState(0);
+  const [open, toggle] = useState(false);
+  return (
+    <>
+      <button
+        className="btn"
+        type="button"
+        aria-expanded={open}
+        aria-controls={"guide-" + id}
+        onClick={() => toggle(!open)}
+      >
+        {open ? "Свернуть мастерскую" : "План и стартовые файлы"}
+      </button>
+      <div id={"guide-" + id} hidden={!open}>
+        {open && (
+          <div className="stack">
+            <h3>Перед стартом</h3>
+            <div className="row">
+              {kit.prerequisites.map((key) => {
+                const match = lessons.find((item) => item.lesson.id === key);
+                return (
+                  match && (
+                    <Link className="textlink" key={key} href={match.href}>
+                      {match.lesson.title}
+                    </Link>
+                  )
+                );
+              })}
+            </div>
+            <h3>План работы</h3>
+            <ol
+              className="stack"
+              style={{ listStyle: "decimal", paddingInlineStart: "1.5rem" }}
+            >
+              {kit.plan.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <h3>Файлы проекта</h3>
+            <p>
+              Это заготовки, а не готовая программа. Каждый файл сохраняется
+              отдельно. Здесь код не исполняется.
+            </p>
+            <div
+              className="row"
+              role="group"
+              aria-label="Список файлов проекта"
+            >
+              {Object.keys(kit.files).map((file) => (
+                <button
+                  type="button"
+                  className="btn"
+                  key={file}
+                  aria-pressed={name === file}
+                  onClick={() => select(file)}
+                >
+                  {file}
+                </button>
+              ))}
+            </div>
+            <ProjectFile
+              key={name}
+              id={id}
+              name={name}
+              starter={kit.files[name]}
+            />
+            {kit.hints.slice(0, hint).map((text) => (
+              <p className="hint" key={text}>
+                {text}
+              </p>
+            ))}
+            {hint < kit.hints.length && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => reveal(hint + 1)}
+              >
+                Подсказка {hint + 1} из {kit.hints.length}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
 export function Projects() {
   const { settings, setPrefs } = useAcademy();
   return (
@@ -621,6 +825,13 @@ export function Projects() {
         Отметь пройденные этапы после самостоятельной проверки. Они сохраняются
         отдельно от оценок.
       </Heading>
+      <nav className="row" aria-label="Перейти к проекту">
+        {projects.map((p) => (
+          <a key={p.id} href={"#" + p.id} className="textlink">
+            {p.title}
+          </a>
+        ))}
+      </nav>
       <div className="projectGrid">
         {projects.map((p) => (
           <article
@@ -628,12 +839,33 @@ export function Projects() {
             id={p.id}
             className="panel stack"
             data-track={p.trackId}
+            style={{
+              minWidth: 0,
+              scrollMarginTop: "7rem",
+              gridColumn: p.trackId === "capstone" ? "1/-1" : undefined,
+            }}
           >
-            <div className="kicker">{names[p.trackId]}</div>
+            <div className="kicker">
+              {names[p.trackId]} · {kits[p.id].level}
+            </div>
             <h2>{p.title}</h2>
             <p>{p.goal}</p>
+            <ProjectGuide id={p.id} />
+            <h3>
+              Самопроверка ·{" "}
+              {
+                p.milestones.filter((_, i) => settings["p_" + p.id + "_" + i])
+                  .length
+              }{" "}
+              из {p.milestones.length}
+            </h3>
             {["web-catalog", "cpp-readings", "ops-stack"].includes(p.id) && (
-              <PracticeLabs track={p.trackId} />
+              <details>
+                <summary style={{ cursor: "pointer" }}>
+                  Тренировка по направлению
+                </summary>
+                <PracticeLabs track={p.trackId} />
+              </details>
             )}
             {p.milestones.map((m, i) => {
               const key = "p_" + p.id + "_" + i;
@@ -696,7 +928,13 @@ export function Search() {
       href: "/projects#" + p.id,
       title: p.title,
       category: "Проект",
-      text: [p.goal, ...p.milestones, ...p.acceptance].join(" "),
+      text: [
+        p.goal,
+        ...p.milestones,
+        ...p.acceptance,
+        ...kits[p.id].plan,
+        ...Object.keys(kits[p.id].files),
+      ].join(" "),
     })),
     ...notes.map((n) => ({
       href: "/notes?id=" + n.id,

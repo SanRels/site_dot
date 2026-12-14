@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { exerciseIds, exercises } from "../playground/exercises";
 import { api, useAcademy } from "./Studio";
+import { cppIndex } from "@/content/cpp-index";
 import type { Track } from "@/content/catalog";
 
 type Lab = {
@@ -14,33 +15,16 @@ type Lab = {
   track: Track["id"];
 };
 const names = { cpp: "C++", devops: "DevOps", frontend: "Фронтенд" };
-const frontendLessons = {
-  "semantic-card": "web-document",
-  "responsive-grid": "web-layout",
-};
 export const labs: Lab[] = [
   ...exerciseIds.map((id) => ({
     id,
-    lesson: frontendLessons[id],
+    lesson: exercises[id].lesson,
     title: exercises[id].title,
     description: exercises[id].objectives.join(" "),
     track: "frontend" as const,
   })),
   // Keep hidden test cases out of this client-side index.
-  {
-    id: "sum-pair",
-    lesson: "cpp-build",
-    title: "Сумма двух целых",
-    description: "Считай два числа из stdin и выведи результат.",
-    track: "cpp",
-  },
-  {
-    id: "count-positive",
-    lesson: "cpp-data",
-    title: "Посчитай положительные числа",
-    description: "Ввод, циклы, сравнение с нулём.",
-    track: "cpp",
-  },
+  ...cppIndex.map((item) => ({ ...item, track: "cpp" as const })),
   {
     id: "devops_incident",
     lesson: "ops-shell",

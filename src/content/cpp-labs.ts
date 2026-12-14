@@ -1,3 +1,4 @@
+import { challenges } from "./cpp-challenges";
 export const cppLabs = [
   {
     id:"sum-pair",title:"Сумма двух целых",prompt:"Прочитай два целых числа из stdin и выведи их сумму одной строкой. Поддержи отрицательные значения. Для диапазона до 10¹² по модулю используй long long.",
@@ -10,7 +11,8 @@ export const cppLabs = [
     starter:"#include <iostream>\n\nint main() {\n    int n = 0;\n    if (!(std::cin >> n)) return 1;\n    // Прочитай n значений и выведи результат.\n}\n",
     sample:{input:"4\n1 0 -2 5\n",output:"2\n"},
     cases:[{input:"0\n",output:"0\n"},{input:"5\n0 -1 -4 0 1\n",output:"1\n"},{input:"4\n7 2 1 4\n",output:"4\n"}]
-  }
+  },
+  ...challenges
 ] as const;
 export type CppCase = {input:string;output:string};
 export type CppResult = {available:false;reason:string} | {available:true;phase:string;stdout:string;stderr:string;exitCode:number|null;timedOut:boolean;outputLimited:boolean};

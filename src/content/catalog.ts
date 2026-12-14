@@ -1,3 +1,6 @@
+import { arithmetic, streak, lowerBound } from "./bridges";
+import { listState, reduce, microtask } from "./browser-path";
+import { argumentsLesson, sortLesson, lineReader } from "./shell-path";
 import { engineering } from "./unit5";
 import { applied } from "./unit4";
 import { advanced } from "./unit3";
@@ -49,6 +52,7 @@ export const tracks: Track[] = [
         example:{language:"cpp",code:'#include <iostream>\nint main() {\n  long long sum = 0, count = 0, value;\n  while (std::cin >> value) { sum += value; ++count; }\n  if (count == 0) std::cout << "Нет данных\\n";\n  else std::cout << sum << "\\n";\n}'},
         exercise:{prompt:"Распечатайте количество чисел и их сумму; проверьте пустую последовательность.",hints:["Успех чтения проверяется до тела цикла.","Нулевое значение может быть корректным измерением."],question:"Сколько значений обработает пример при вводе 2 0 x 5?",choices:["Одно","Два","Три"],answer:1,explanation:"2 и 0 успешно прочитаны, x останавливает цикл, а 5 не извлекается."}
       },
+      arithmetic, streak,
       {
         id:"cpp-lifetime",title:"Память, ссылки и время жизни",summary:"Выбираем безопасный контракт функции и не держим указатель на уничтоженный объект.",
         objectives:["Объяснить различие ссылки и копии","Связать время жизни памяти с RAII"],prerequisites:["cpp-data"],
@@ -59,7 +63,7 @@ export const tracks: Track[] = [
       ...intermediate.cpp,
       ...advanced.cpp,
       ...applied.cpp,
-      ...engineering.cpp
+      ...engineering.cpp, lowerBound
     ]
   },
   {
@@ -72,6 +76,7 @@ export const tracks: Track[] = [
         example:{language:"html",code:'<label for="name">Имя</label>\n<input id="name">\n<button type="button" id="greet">Поздороваться</button>\n<p id="result" aria-live="polite"></p>\n<script>\n  const nameInput = document.querySelector("#name");\n  document.querySelector("#greet").addEventListener("click", () => {\n    const name = nameInput.value.trim();\n    document.querySelector("#result").textContent = name ? "Привет, " + name : "Введите имя";\n  });\n</script>'},
         exercise:{prompt:"Добавьте кнопку очистки и проверьте её с клавиатуры.",hints:["Кнопка вне отправки формы имеет type=button.","Очистите поле через value, результат через textContent."],question:"Как вывести введённую строку без интерпретации как HTML?",choices:["Присвоить textContent","Присвоить innerHTML","Вызвать document.write"],answer:0,explanation:"textContent передаёт строку как текст, не создавая элементы из разметки."}
       },
+      listState, reduce,
       {
         id:"web-layout",title:"Адаптивная сетка без горизонтальной прокрутки",summary:"Управляем минимальными размерами элементов, а не угадываем ширину экрана.",
         objectives:["Понимать minmax() и auto-fit","Проверять вёрстку на узком экране"],prerequisites:["web-document"],
@@ -79,7 +84,7 @@ export const tracks: Track[] = [
         example:{language:"css",code:'.catalog {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));\n  gap: 1rem;\n}\n.catalog > article {\n  box-sizing: border-box;\n  min-width: 0;\n  overflow-wrap: anywhere;\n}'},
         exercise:{prompt:"Сверстайте каталог из трёх карточек. Проверьте сетку на 320, 768 и 1280 px.",hints:["Сначала проверьте ширину родителя, не всего окна.","Остановитесь на одной колонке, если второй не хватает места."],question:"Зачем min(100%, 16rem) в нижней границе колонки?",choices:["Всегда принудительно создать 16 колонок","Не дать минимальной колонке стать шире очень узкого контейнера","Отключить перенос текста"],answer:1,explanation:"На узком контейнере 100% меньше 16rem, поэтому нижняя граница уменьшается."}
       },
-      ...intermediate.frontend,
+      ...intermediate.frontend, microtask,
       ...advanced.frontend,
       ...applied.frontend,
       ...engineering.frontend
@@ -95,6 +100,7 @@ export const tracks: Track[] = [
         example:{language:"bash",code:"set -o pipefail\nprintf '%s\\n' 'status=ok' 'health=ready' > service.txt\ngrep '^health=' service.txt > find.txt 2> errors.txt\nprintf 'status=%s\\n' \"$?\""},
         exercise:{prompt:"Проверьте команду с найденной и отсутствующей строкой, сравните код завершения.",hints:["Читайте $? сразу после команды.","Диагностика и результат могут уйти в разные файлы."],question:"Что по умолчанию передаёт оператор | из левой команды в правую?",choices:["Стандартный вывод","Стандартный поток ошибок","Код завершения как текст"],answer:0,explanation:"Конвейер соединяет stdout слева со stdin справа; stderr остаётся отдельным."}
       },
+      argumentsLesson, lineReader, sortLesson,
       {
         id:"ops-container",title:"Образ, контейнер и проверка готовности",summary:"Различаем запуск процесса и фактическую готовность сервиса.",
         objectives:["Различать образ, контейнер и том","Построить независимые проверки готовности"],prerequisites:["ops-shell"],

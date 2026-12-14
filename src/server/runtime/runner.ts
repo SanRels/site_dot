@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { accessSync, constants } from "node:fs";
 
 const PODMAN = "/usr/bin/podman";
 const MAX_OUTPUT = 48 * 1024;
@@ -25,7 +26,7 @@ export function validStandard(value: unknown): value is CppStandard {
 function processRun(args: string[], input: string, ms: number, signal?: AbortSignal): Promise<ProcessResult> {
   return new Promise((resolve) => {
     const start = Date.now();
-    const child = spawn(PODMAN, args, { ...options, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(PODMAN, ["--remote=false", ...args], { ...options, stdio: ["pipe", "pipe", "pipe"] });
     const stop = () => { child.kill("SIGKILL"); };
     signal?.addEventListener("abort", stop, { once: true });
     if (signal?.aborted) stop();
@@ -61,22 +62,87 @@ export function configuredImage(): string | null {
     name && /^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$/.test(name) ? name : null;
 }
 
+// Podman --format json: host details are not returned to the browser or logged.
+export function hostProblem(raw: string): string | null {
+  try {
+    const { host } = JSON.parse(raw);
+    if (host?.os !== "linux" || host?.serviceIsRemote !== false || host?.security?.rootless !== true) {
+      return "Нужен локальный rootless Podman в Linux.";
+    }
+    if (host?.security?.seccompEnabled !== true) return "Не подтверждена поддержка seccomp в Podman.";
+    if (host.cgroupVersion !== "v2" || host.cgroupManager !== "systemd") return "Нужны cgroups v2 и менеджер systemd.";
+    if (!Array.isArray(host.cgroupControllers) || !["cpu", "memory", "pids"].every(key => host.cgroupControllers.includes(key))) {
+      return "Для rootless Podman нужны делегированные контроллеры cpu, memory и pids.";
+    }
+    return null;
+  } catch {
+    return "Не удалось проверить локальное окружение через podman info.";
+  }
+}
+
+export function localProblem(): string | null {
+  if (process.platform !== "linux" || !process.getuid?.()) return "Запускайте от обычного пользователя Linux без sudo.";
+  try { accessSync(PODMAN, constants.X_OK); }
+  catch { return "Не найден исполняемый /usr/bin/podman. Изолированные задания пока недоступны."; }
+  return null;
+}
+
+function succeeded(result: ProcessResult) {
+  return result.exitCode === 0 && !result.timedOut && !result.outputLimited;
+}
+
 export async function runtimeStatus() {
   const image = configuredImage();
   if (!image) return { available: false as const, reason: "Запуск отключён: настройте rootless Podman и закреплённый образ C++." };
-  const host = await processRun(["info", "--format", "{{.Host.Security.Rootless}} {{.Host.CgroupsVersion}} {{.Host.CgroupManager}}"], "", 1800);
-  if (host.exitCode !== 0 || host.stdout.trim() !== "true v2 systemd") {
-    return { available: false as const, reason: "Требуется rootless Podman с cgroups v2 и менеджером systemd." };
-  }
-  if ((await processRun(["image", "exists", image], "", 1800)).exitCode !== 0) {
+  const problem = localProblem();
+  if (problem) return { available: false as const, reason: problem };
+  const host = await processRun(["info", "--format", "json"], "", 3500);
+  if (!succeeded(host)) return { available: false as const, reason: "Не удалось получить сведения о локальном Podman. Проверьте podman info." };
+  const reason = hostProblem(host.stdout);
+  if (reason) return { available: false as const, reason };
+  if (!succeeded(await processRun(["image", "exists", image], "", 2500))) {
     return { available: false as const, reason: "Закреплённый образ отсутствует в локальном хранилище Podman." };
   }
   return { available: true as const, image };
 }
 
+// This fixed shell prologue runs inside each new container BEFORE reading any
+// student input. Require observed properties, not just accepted CLI flags.
+const refused = "DEV_ACADEMY_REFUSED_POLICY";
+export const isolationGuard = [
+  "check_policy() {",
+  '  [ "$(id -u)" = 65534 ] && [ "$(id -g)" = 65534 ] || return 1',
+  "  grep -Eq '^NoNewPrivs:[[:space:]]+1$' /proc/self/status || return 1",
+  "  grep -Eq '^Seccomp:[[:space:]]+2$' /proc/self/status || return 1",
+  "  grep -Eq '^CapEff:[[:space:]]+0+$' /proc/self/status || return 1",
+  "  grep -Eq '^[^ ]+ / [^ ]+ ro(,| )' /proc/self/mounts || return 1",
+  '  [ "$(cat /sys/fs/cgroup/memory.max)" = 268435456 ] || return 1',
+  '  [ "$(cat /sys/fs/cgroup/pids.max)" = 32 ] || return 1',
+  '  read -r quota period </sys/fs/cgroup/cpu.max || return 1',
+  '  [ "$quota" -gt 0 ] && [ "$quota" -le "$period" ] || return 1',
+  "  [ -d /sys/class/net/lo ] || return 1",
+  '  for ifc in /sys/class/net/*; do [ "$ifc" = /sys/class/net/lo ] || return 1; done',
+  "}",
+  `check_policy || { echo ${refused} >&2; exit 88; }`,
+].join("\n");
+
+async function cleanup(name: string) {
+  const removal = await processRun(["rm", "--force", "--ignore", name], "", 2500);
+  if (!succeeded(removal)) return false;
+  const found = await processRun(["container", "exists", name], "", 1800);
+  return found.exitCode === 1 && !found.timedOut && !found.outputLimited;
+}
+
+function preparationProblem(result: ProcessResult, cleaned: boolean) {
+  if (!cleaned) return "Не удалось подтвердить очистку контейнера. Остановите запуски и проверьте локальный Podman.";
+  if (result.exitCode === 88 && result.stderr.includes(refused)) return "Проверка ограничений контейнера не пройдена. Запуск запрещён.";
+  return null;
+}
+
 function containerArgs(name: string, image: string, script: string, allowExec: boolean) {
   return [
         "run", "--rm", "--pull=never", "--name", name,
+        "--image-volume=ignore", "--cgroupns=private", "--timeout=15",
         "--network=none", "--pid=private", "--ipc=private", "--uts=private",
         "--cap-drop=ALL", "--security-opt=no-new-privileges",
         "--user=65534:65534", "--read-only", "--read-only-tmpfs=false",
@@ -85,7 +151,7 @@ function containerArgs(name: string, image: string, script: string, allowExec: b
         "--memory=256m", "--memory-swap=256m", "--cpus=1", "--pids-limit=32",
         "--ulimit=nofile=64:64", "--ulimit=fsize=10485760:10485760",
         "--workdir=/work", "--http-proxy=false", "--log-driver=none",
-        "--entrypoint=/bin/sh", "-i", image, "-c", script,
+        "--entrypoint=/bin/sh", "-i", image, "-c", isolationGuard + "\n" + script,
       ];
 }
 
@@ -102,6 +168,7 @@ export async function runCpp(source: string, stdin: string, action: "compile" | 
     if (!status.available) return status;
     const name = "dev-academy-" + randomUUID();
     let result: ProcessResult;
+    let cleaned = false;
     try {
       const script = [
         "set -eu",
@@ -112,8 +179,10 @@ export async function runCpp(source: string, stdin: string, action: "compile" | 
       ].join("\n");
       result = await processRun(containerArgs(name, status.image, script, true), Buffer.from(source).toString("base64") + "\n" + stdin, 15_000, signal);
     } finally {
-      await processRun(["rm", "--force", "--ignore", name], "", 2500);
+      cleaned = await cleanup(name);
     }
+    const reason = preparationProblem(result, cleaned);
+    if (reason) return { available: false as const, reason };
     if (signal?.aborted) return cancelled;
     const phase = result.exitCode === 90 ? "compile" : action;
     return { available: true as const, ...result, phase, timedOut: result.timedOut || result.exitCode === 124 };
@@ -163,11 +232,14 @@ export async function runDevOps(history: readonly LabCommand[], signal?: AbortSi
     const name = "dev-academy-lab-" + randomUUID();
     const marker = "ACADEMY_COMPLETED_" + randomUUID();
     let result: ProcessResult;
+    let cleaned = false;
     try {
       result = await processRun(containerArgs(name, status.image, labScript(history, marker), false), "", 8_000, signal);
     } finally {
-      await processRun(["rm", "--force", "--ignore", name], "", 2500);
+      cleaned = await cleanup(name);
     }
+    const reason = preparationProblem(result, cleaned);
+    if (reason) return { available: false as const, reason };
     if (signal?.aborted) return cancelled;
     const completed = result.exitCode === 0 && result.stdout.split("\n").includes(marker);
     return { available: true as const, ...result, stdout: result.stdout.split("\n").filter((line) => line !== marker).join("\n"), phase: "lab" as const, completed };

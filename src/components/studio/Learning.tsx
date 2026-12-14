@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
+import { ManualProgress } from "./ManualProgress";
 import Markdown from "react-markdown";
 import {
   ArrowUpRight,
@@ -676,6 +677,7 @@ export function Progress() {
         {ready ? total : "…"} из {lessons.length} опубликованных уроков зачтено
         по контрольным вопросам. Это не оценка профессионального уровня.
       </Heading>
+      <ManualProgress />
       <div className={css.metrics}>
         {[
           {

@@ -1,0 +1,141 @@
+.shell {
+  --pg-line: #35415b;
+  --pg-base: #101827;
+  --pg-text: #f2f5ff;
+  --pg-muted: #bac6df;
+  color: var(--pg-text);
+  container-type: inline-size;
+}
+.tabs,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+.tabs {
+  background: #12192b;
+  border: 1px solid var(--pg-line);
+  padding: 0.5rem;
+  border-radius: 1rem;
+  width: max-content;
+  max-width: 100%;
+}
+.tabs button,
+.actions button {
+  color: inherit;
+  background: #1a253c;
+  border: 1px solid var(--pg-line);
+  border-radius: 0.7rem;
+  padding: 0.55rem 0.85rem;
+  font: inherit;
+  cursor: pointer;
+}
+.tabs button {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  background: transparent;
+  border-color: transparent;
+  transition:
+    background 0.22s,
+    border-color 0.22s;
+}
+.tabs button[data-mode="cpp"] {
+  --pg-accent: #d0b1ff;
+}
+.tabs button[data-mode="frontend"] {
+  --pg-accent: #79e3f7;
+}
+.tabs button[data-mode="devops"] {
+  --pg-accent: #ffcc87;
+}
+.tabs button:is(:hover, [aria-selected="true"]),
+.actions button:is(:hover, [aria-pressed="true"]) {
+  background: #263755;
+  border-color: var(--pg-accent, #8ac9ff);
+}
+.tabs button[aria-selected="true"] {
+  color: var(--pg-accent);
+  box-shadow: inset 0 -2px var(--pg-accent);
+}
+.shell :is(button, input, textarea, summary):focus-visible {
+  outline: 2px solid #8ac9ff;
+  outline-offset: 3px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.panel {
+  padding: 0.75rem;
+  min-width: 0;
+  background: var(--pg-base);
+  border: 1px solid var(--pg-line);
+  border-radius: 1rem;
+}
+.muted {
+  color: var(--pg-muted);
+  margin: 0.65rem 0;
+}
+.actions {
+  padding: 0.3rem 0;
+}
+.panel textarea,
+.panel input {
+  background: #0b1321;
+  color: inherit;
+  border: 1px solid var(--pg-line);
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+}
+.panel textarea {
+  width: 100%;
+  font: 15px/1.5 monospace;
+  resize: vertical;
+  display: block;
+}
+.panel input {
+  width: 6.25rem;
+}
+.panel iframe {
+  height: 365px;
+  border: 0;
+  background: white;
+  display: block;
+  margin: auto;
+  border-radius: 0.5rem;
+}
+.panel summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+}
+.panel pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 12rem;
+  overflow: auto;
+  background: #080f1c;
+  padding: 0.5rem;
+}
+.full {
+  grid-column: 1/-1;
+}
+.full iframe {
+  height: 66vh;
+}
+.actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+@container (max-width:800px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabs button {
+    transition: none;
+  }
+}

@@ -1,0 +1,611 @@
+"use client";
+import { useState, useEffect, type ReactNode } from "react";
+import Link from "next/link";
+import Markdown from "react-markdown";
+import {
+  ArrowUpRight,
+  ArrowRight,
+  ArrowLeft,
+  Check,
+  Cpu,
+  CodeXml,
+  Terminal,
+  NotebookPen,
+  Sparkles,
+  Bookmark,
+  Copy,
+} from "lucide-react";
+import { tracks, projects, type Lesson, type Track } from "@/content/catalog";
+import HomeHero from "@/components/home/HomeHero";
+import VisualLab from "@/components/visuals/VisualLab";
+import { api, reason, useAcademy } from "./Studio";
+export const lessons = tracks.flatMap((track) =>
+  track.lessons.map((lesson) => ({
+    track,
+    lesson,
+    href: "/learn/" + track.id + "/" + lesson.id,
+  })),
+);
+const icons = { cpp: Cpu, frontend: CodeXml, devops: Terminal };
+const names = {
+  cpp: "C++",
+  frontend: "Фронтенд",
+  devops: "DevOps",
+  capstone: "Сквозной проект",
+};
+const index = (n: number) => String(n + 1).padStart(2, "0");
+export function Heading({
+  title,
+  children,
+}: {
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="heading">
+      <h1>{title}</h1>
+      {children && <p>{children}</p>}
+    </div>
+  );
+}
+export function MarkdownText({ value }: { value: string }) {
+  return (
+    <div className="prose">
+      <Markdown
+        skipHtml
+        components={{
+          img: () => null,
+          a: ({ children }) => <span>{children}</span>,
+        }}
+      >
+        {value}
+      </Markdown>
+    </div>
+  );
+}
+function Meter({ track }: { track: Track }) {
+  const { completed, ready } = useAcademy();
+  const passed = track.lessons.filter((l) => completed.includes(l.id)).length;
+  return (
+    <div className="meter">
+      <div>
+        {ready ? passed : "…"} / {track.lessons.length} зачтено
+      </div>
+      <progress
+        value={ready ? passed : undefined}
+        max={track.lessons.length}
+        aria-label={"Пройдено: " + track.title}
+      />
+    </div>
+  );
+}
+function Courses() {
+  return (
+    <div className="courseGrid">
+      {tracks.map((t, i) => {
+        const Icon = icons[t.id];
+        return (
+          <Link
+            key={t.id}
+            href={"/learn/" + t.id}
+            className="panel course"
+            data-track={t.id}
+          >
+            <div className="row">
+              <Icon size={28} />
+              <span className="kicker">Трек {index(i)}</span>
+              <ArrowUpRight className="push" />
+            </div>
+            <h3>{t.title}</h3>
+            <p>{t.description}</p>
+            <Meter track={t} />
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+function Continue() {
+  const { ready, attempts, completed } = useAcademy();
+  if (!ready) return null;
+  const next =
+    lessons.find(
+      (l) =>
+        l.track.id === attempts[0]?.trackId && !completed.includes(l.lesson.id),
+    ) ?? lessons.find((l) => !completed.includes(l.lesson.id));
+  return (
+    <Link className="resume" href={next?.href ?? "/review"}>
+      <span>
+        {next ? (attempts.length ? "Продолжить" : "Первый урок") : "Повторение"}
+      </span>
+      <strong>{next?.lesson.title ?? "Открыть карточки"}</strong>
+      <ArrowRight size={18} />
+    </Link>
+  );
+}
+export function Dashboard({ coursesOnly = false }: { coursesOnly?: boolean }) {
+  return (
+    <div className="stack">
+      {coursesOnly ? (
+        <Heading title="Направления">
+          Начни с интересующей темы. Каждый маршрут можно пройти отдельно.
+        </Heading>
+      ) : (
+        <HomeHero />
+      )}
+      <section id="directions" className="stack">
+        <div className="row spread">
+          {!coursesOnly && <h2>Направления</h2>}
+          <Continue />
+        </div>
+        <Courses />
+      </section>
+    </div>
+  );
+}
+function Road({ track, current }: { track: Track; current?: string }) {
+  const { completed } = useAcademy();
+  return (
+    <div className="road">
+      {track.lessons.map((l, i) => (
+        <Link
+          className="unit"
+          key={l.id}
+          href={"/learn/" + track.id + "/" + l.id}
+          aria-current={current === l.id ? "page" : undefined}
+        >
+          <span className="step">
+            {completed.includes(l.id) ? (
+              <Check size={18} aria-label="Зачтено" />
+            ) : (
+              index(i)
+            )}
+          </span>
+          <div>
+            <strong>{l.title}</strong>
+            {!current && <p>{l.summary}</p>}
+          </div>
+          {!current && <ArrowUpRight size={19} className="push" />}
+        </Link>
+      ))}
+    </div>
+  );
+}
+export function Roadmap({ track }: { track: Track }) {
+  return (
+    <div className="stack" data-track={track.id}>
+      <Link className="textlink" href="/learn">
+        <ArrowLeft size={17} /> Все направления
+      </Link>
+      <Heading title={track.title}>{track.description}</Heading>
+      <div className="duo">
+        <section className="stack panel">
+          <h2>Маршрут</h2>
+          <Meter track={track} />
+          <Road track={track} />
+        </section>
+        <div className="stack">
+          <VisualLab track={track.id} />
+          <Link className="btn" href={"/sandbox?track=" + track.id}>
+            В песочницу <ArrowRight size={18} />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+function Task({
+  track,
+  lesson,
+  next,
+}: {
+  track: Track;
+  lesson: Lesson;
+  next?: Lesson;
+}) {
+  const { reload } = useAcademy();
+  const [hints, show] = useState(0),
+    [choice, choose] = useState(-1),
+    [busy, wait] = useState(false),
+    [feedback, set] = useState(""),
+    [correct, pass] = useState(false);
+  const ex = lesson.exercise;
+  async function check() {
+    wait(true);
+    try {
+      const result = await api<{ correct: boolean; explanation: string }>(
+        "attempt",
+        { trackId: track.id, lessonId: lesson.id, choice },
+      );
+      pass(result.correct);
+      set((result.correct ? "Верно! " : "") + result.explanation);
+      await reload();
+    } catch (e) {
+      set(reason(e));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <section id="task" className="stack">
+      <h2>Самостоятельная работа</h2>
+      <p>{ex.prompt}</p>
+      <div className="row">
+        <Link className="btn" href={"/sandbox?track=" + track.id}>
+          Открыть песочницу <ArrowUpRight size={16} />
+        </Link>
+        {hints < ex.hints.length && (
+          <button className="btn" onClick={() => show((n) => n + 1)}>
+            Подсказка {hints + 1} из {ex.hints.length}
+          </button>
+        )}
+      </div>
+      {ex.hints.slice(0, hints).map((text) => (
+        <p className="hint" key={text}>
+          {text}
+        </p>
+      ))}
+      <fieldset className="answers" disabled={busy}>
+        <legend>{ex.question}</legend>
+        {ex.choices.map((answer, i) => (
+          <label key={i}>
+            <input
+              type="radio"
+              name="choice"
+              value={i}
+              checked={choice === i}
+              onChange={() => {
+                choose(i);
+                set("");
+                pass(false);
+              }}
+            />
+            {answer}
+          </label>
+        ))}
+      </fieldset>
+      <button
+        className="btn primary"
+        type="button"
+        disabled={busy || choice < 0}
+        onClick={check}
+      >
+        {busy ? "Проверяем…" : "Проверить ответ"}
+      </button>
+      <div role="status" className={correct ? "correct" : ""}>
+        {feedback}
+      </div>
+      {correct && (
+        <Link
+          className="textlink"
+          href={next ? "/learn/" + track.id + "/" + next.id : "/projects"}
+        >
+          {next ? "Следующий урок" : "К проектам"} <ArrowRight size={18} />
+        </Link>
+      )}
+    </section>
+  );
+}
+export function LessonView({
+  track,
+  lesson,
+}: {
+  track: Track;
+  lesson: Lesson;
+}) {
+  const pos = track.lessons.findIndex((l) => l.id === lesson.id);
+  const [copied, copy] = useState("Скопировать");
+  return (
+    <div className="stack" data-track={track.id}>
+      <Link className="textlink" href={"/learn/" + track.id}>
+        <ArrowLeft size={17} /> {track.title}
+      </Link>
+      <div className="deskGrid">
+        <aside className="panel stack syllabus">
+          <h2>Маршрут</h2>
+          <Road track={track} current={lesson.id} />
+        </aside>
+        <article className="stack article">
+          <div className="kicker">
+            Урок {index(pos)} / {track.lessons.length}
+          </div>
+          <Heading title={lesson.title}>{lesson.summary}</Heading>
+          <div className="row">
+            <Link href={"/notes?lesson=" + lesson.id} className="textlink">
+              <NotebookPen size={17} /> Записать
+            </Link>
+            <Link href={"/mentor?lesson=" + lesson.id} className="textlink">
+              <Sparkles size={17} /> Спросить наставника
+            </Link>
+            <Link href="#task" className="textlink">
+              К заданию
+            </Link>
+          </div>
+          <div className="panel stack">
+            <strong>После урока ты сможешь</strong>
+            <ul>
+              {lesson.objectives.map((o) => (
+                <li key={o}>{o}</li>
+              ))}
+            </ul>
+            {lesson.prerequisites.map((id) => {
+              const prev = lessons.find((l) => l.lesson.id === id);
+              return (
+                prev && (
+                  <Link key={id} href={prev.href} className="textlink">
+                    Перед уроком: {prev.lesson.title}
+                  </Link>
+                )
+              );
+            })}
+          </div>
+          <MarkdownText value={lesson.body} />
+          {lesson.example && (
+            <div className="codebox">
+              <div className="row spread">
+                <strong>{lesson.example.language}</strong>
+                <button
+                  className="textlink"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(lesson.example!.code);
+                      copy("Скопировано");
+                    } catch {
+                      copy("Выдели код вручную");
+                    }
+                  }}
+                >
+                  <Copy size={16} />
+                  {copied}
+                </button>
+              </div>
+              <pre>
+                <code>{lesson.example.code}</code>
+              </pre>
+            </div>
+          )}
+          <Task track={track} lesson={lesson} next={track.lessons[pos + 1]} />
+        </article>
+      </div>
+    </div>
+  );
+}
+export function Practice() {
+  const { completed, settings, setPrefs, attempts } = useAcademy();
+  const [filter, select] = useState("all"),
+    [status, mark] = useState("all"),
+    [q, set] = useState("");
+  const filtered = lessons.filter(
+    ({ lesson: l, track }) =>
+      (filter === "all" || filter === track.id) &&
+      [l.title, l.summary, l.exercise.prompt]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()) &&
+      (status === "all" ||
+        (status === "bookmarks"
+          ? settings["mark_" + l.id]
+          : status === "mistakes"
+            ? attempts.some((a) => a.lessonId === l.id && !a.correct)
+            : completed.includes(l.id) === (status === "done"))),
+  );
+  return (
+    <div className="stack">
+      <Heading title="Практика">
+        Сначала попробуй сам. В каждом задании есть последовательные подсказки и
+        контрольный вопрос.
+      </Heading>
+      <div className="row">
+        {["all", ...tracks.map((t) => t.id)].map((k) => (
+          <button
+            key={k}
+            className="btn"
+            aria-pressed={k === filter}
+            onClick={() => select(k)}
+          >
+            {k === "all" ? "Все направления" : names[k as Track["id"]]}
+          </button>
+        ))}
+      </div>
+      <input
+        className="field"
+        placeholder="Поиск по теме или заданию"
+        aria-label="Поиск по теме или заданию"
+        value={q}
+        onChange={(e) => set(e.target.value)}
+      />
+      <div className="row">
+        {Object.entries({
+          all: "Все",
+          open: "Осталось",
+          done: "Зачтено",
+          mistakes: "Были ошибки",
+          bookmarks: "Закладки",
+        }).map(([k, v]) => (
+          <button
+            key={k}
+            className="btn"
+            aria-pressed={k === status}
+            onClick={() => mark(k)}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+      <div className="panel">
+        {!filtered.length && <p>Заданий с такими условиями нет.</p>}
+        {filtered.map(({ track, lesson: l, href }) => (
+          <div key={l.id} className="unit" data-track={track.id}>
+            <Link href={href + "#task"}>
+              <span className="kicker">
+                {names[track.id]} ·{" "}
+                {completed.includes(l.id) ? "Зачтено" : "К решению"}
+              </span>
+              <h3>{l.title}</h3>
+              <p>{l.exercise.prompt}</p>
+            </Link>
+            <button
+              className="tool push"
+              title="Закладка"
+              aria-label={"Закладка: " + l.title}
+              aria-pressed={!!settings["mark_" + l.id]}
+              onClick={() =>
+                setPrefs({ ["mark_" + l.id]: !settings["mark_" + l.id] })
+              }
+            >
+              <Bookmark size={18} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+export function Progress() {
+  const { attempts, completed, ready } = useAcademy();
+  const total = lessons.filter((l) => completed.includes(l.lesson.id)).length;
+  return (
+    <div className="stack">
+      <Heading title="Прогресс">
+        {ready ? total : "…"} из {lessons.length} опубликованных уроков зачтено
+        по контрольным вопросам. Это не оценка профессионального уровня.
+      </Heading>
+      <Continue />
+      <Courses />
+      <h2>Последние попытки</h2>
+      <div className="panel">
+        {ready && !attempts.length && (
+          <p>Здесь появятся ответы на контрольные вопросы.</p>
+        )}
+        {attempts.slice(0, 30).map((a, i) => {
+          const item = lessons.find((l) => l.lesson.id === a.lessonId);
+          return (
+            item && (
+              <Link href={item.href + "#task"} className="unit" key={i}>
+                <time>{new Date(a.createdAt).toLocaleString("ru-RU")}</time>
+                <strong>{item.lesson.title}</strong>
+                <span className={"push " + (a.correct ? "correct" : "")}>
+                  {a.correct ? "Верно" : "Повторить"}
+                </span>
+              </Link>
+            )
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+export function Projects() {
+  const { settings, setPrefs } = useAcademy();
+  return (
+    <div className="stack">
+      <Heading title="Проекты">
+        Отметь пройденные этапы после самостоятельной проверки. Они сохраняются
+        отдельно от оценок.
+      </Heading>
+      <div className="projectGrid">
+        {projects.map((p) => (
+          <article
+            key={p.id}
+            id={p.id}
+            className="panel stack"
+            data-track={p.trackId}
+          >
+            <div className="kicker">{names[p.trackId]}</div>
+            <h2>{p.title}</h2>
+            <p>{p.goal}</p>
+            {p.milestones.map((m, i) => {
+              const key = "p_" + p.id + "_" + i;
+              return (
+                <label className="checkline" key={m}>
+                  <input
+                    type="checkbox"
+                    checked={!!settings[key]}
+                    onChange={(e) => setPrefs({ [key]: e.target.checked })}
+                  />
+                  {m}
+                </label>
+              );
+            })}
+            <h3>Как проверить</h3>
+            <ul>
+              {p.acceptance.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+            <Link href={"/notes?project=" + p.id} className="textlink">
+              <NotebookPen size={18} /> Записать решение
+            </Link>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+export function Search() {
+  const [query, set] = useState(""),
+    [notes, load] = useState<{ title: string; body: string; id: string }[]>([]),
+    [error, fail] = useState("");
+  useEffect(() => {
+    api<{ notes: typeof notes }>("notes")
+      .then((r) => load(r.notes))
+      .catch((e) => fail(reason(e)));
+  }, []);
+  const all = [
+    ...lessons.map(({ track: t, lesson: l, href }) => ({
+      href,
+      title: l.title,
+      category: names[t.id],
+      text: [
+        t.title,
+        l.body,
+        l.summary,
+        l.example?.code,
+        l.exercise.prompt,
+      ].join(" "),
+    })),
+    ...projects.map((p) => ({
+      href: "/projects#" + p.id,
+      title: p.title,
+      category: "Проект",
+      text: [p.goal, ...p.milestones, ...p.acceptance].join(" "),
+    })),
+    ...notes.map((n) => ({
+      href: "/notes?id=" + n.id,
+      title: n.title,
+      category: "Заметка",
+      text: n.body,
+    })),
+  ];
+  const result = all.filter((r) =>
+    (r.category + " " + r.title + " " + r.text)
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  return (
+    <div className="stack">
+      <Heading title="Поиск">
+        По урокам, заданиям, примерам кода, проектам и заметкам
+      </Heading>
+      <input
+        className="field"
+        type="search"
+        aria-label="Поиск по академии"
+        value={query}
+        onChange={(e) => set(e.target.value)}
+        placeholder="Например, vector или поток"
+      />
+      {error && <p role="alert">{error}</p>}
+      <div className="panel">
+        {!result.length && <p>Совпадений нет.</p>}
+        {result.map((r) => (
+          <Link className="unit" href={r.href} key={r.href}>
+            <span className="kicker">{r.category}</span>
+            <strong>{r.title}</strong>
+            <ArrowRight className="push" size={18} />
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}

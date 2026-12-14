@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#122344"/><stop offset="1" stop-color="#45617f"/></linearGradient><radialGradient id="moon"><stop stop-color="#e7edff"/><stop offset="1" stop-color="#a7bee1"/></radialGradient></defs>
+<path fill="url(#sky)" d="M0 0h800v440H0z"/><circle fill="#a2c6fc" opacity=".12" cx="597" cy="111" r="44"/><circle fill="url(#moon)" cx="597" cy="111" r="26"/>
+<g fill="#dbe8fb"><circle cx="92" cy="85" r="2"/><circle cx="324" cy="63" r="1.5"/><circle cx="441" cy="111" r="2"/><circle cx="703" cy="55" r="1.6"/><circle cx="215" cy="128" r="1.2"/><circle cx="537" cy="43" r="1.1"/></g>
+<path fill="#334971" d="M0 281 155 150l79 89 92-58 110 101 141-123 68 64 155-80v297H0z"/><path fill="#a0afd2" d="m155 150 56 63-41-16-18 17-28-14-26 13zm422 9 44 43-27-4-17 15-12-19-24 13z" opacity=".6"/>
+<path fill="#233654" d="M0 325l98-58 92 44 148-85 122 90 106-53 93 66 141-86v197H0z"/><path fill="#17283c" d="M0 364l125-29 129 23 140-18 121 28 139-22 146 16v78H0z"/>
+</svg>

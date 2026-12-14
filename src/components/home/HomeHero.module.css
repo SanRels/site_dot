@@ -156,11 +156,17 @@
   transform: translate(-50%, -50%);
   isolation: isolate;
 }
+@media (min-width: 901px) and (max-aspect-ratio: 2/1) {
+  .visual {
+    top: 50%;
+  }
+}
+/* The poster shows an open lid. Swap both layers on the first frame:
+   a crossfade would superimpose a second lid on the opening laptop. */
 .canvas,
 .fallback {
   position: absolute;
   inset: 0;
-  transition: opacity 0.32s;
 }
 .canvas[data-ready="false"],
 .fallback[data-ready="true"] {

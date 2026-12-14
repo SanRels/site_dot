@@ -49,11 +49,12 @@ async function models(request: Request) {
 
 let active = false;
 export const GET = endpoint(async (request) => {
-  if (!enabled()) return json({ available: false, models: [] });
+  if (!enabled())
+    return json({ available: false, models: [], reason: "disabled" });
   try {
     return json({ available: true, models: await models(request) });
   } catch {
-    return json({ available: false, models: [] });
+    return json({ available: false, models: [], reason: "offline" });
   }
 });
 export const POST = endpoint(async (request) => {

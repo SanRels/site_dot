@@ -14,6 +14,79 @@ type Entry = {
 };
 type Page = { messages: Entry[]; more: boolean };
 
+type ModelStatus = {
+  available: boolean;
+  models: string[];
+  reason?: "disabled" | "offline";
+};
+const presets = [
+  [
+    "Подсказка",
+    "Помоги найти следующий шаг. Не показывай готовое решение, задай один наводящий вопрос.",
+  ],
+  [
+    "Проверка кода",
+    "Разбери приложенный код: где нарушена логика? Предложи граничный случай и объясни, что проверить.",
+  ],
+  [
+    "Разбор ошибки",
+    "Объясни приложенную ошибку простыми словами. С чего начать проверку и почему?",
+  ],
+  [
+    "Повторение",
+    "Проверь, как я понял тему. Задавай по одному вопросу и жди моего ответа.",
+  ],
+] as const;
+function Setup() {
+  return (
+    <details>
+      <summary style={{ cursor: "pointer" }}>
+        Как подключить Ollama без подписки
+      </summary>
+      <div
+        className="stack"
+        style={{ marginTop: "1rem", overflowWrap: "anywhere" }}
+      >
+        <p>
+          1. Установи Ollama для Linux. Если служба ещё не запущена, открой
+          отдельный терминал и запусти её только на этом компьютере:
+        </p>
+        <code>OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 ollama serve</code>
+        <p>
+          Если служба уже работает, проверь эти два параметра в её настройках и
+          не запускай второй экземпляр.
+        </p>
+        <p>
+          2. Выбери <strong>одну</strong> модель и загрузи её во втором
+          терминале. Интернет нужен для скачивания. Академия не загружает модели
+          сама.
+        </p>
+        <code>ollama pull qwen2.5-coder:7b</code>
+        <p>
+          Для RTX 4060 с 8 ГБ видеопамяти начни с 7B в формате Q4_K_M: загрузка
+          около 4,7 ГБ. Для весов и рабочего контекста ориентируйся на 6–8 ГБ
+          свободной памяти. Это оценка, не замер.
+        </p>
+        <code>ollama pull qwen2.5-coder:3b</code>
+        <p>
+          При нехватке памяти вместо 7B попробуй 3B Q4_K_M: загрузка около 1,9
+          ГБ. Команда <code>ollama ps</code> покажет распределение нагрузки
+          после первого ответа.
+        </p>
+        <p>
+          3. Дождись сохранения изменений. В папке академии останови сервер и
+          запусти его с доступом к локальной модели:
+        </p>
+        <code>./stop.sh</code>
+        <code>ACADEMY_OLLAMA=1 ./start.sh</code>
+        <p>
+          4. Открой наставника и выбери модель. Если загружал её при открытой
+          странице, нажми «Проверить подключение».
+        </p>
+      </div>
+    </details>
+  );
+}
 export default function MentorPanel() {
   const { settings, ready, setPrefs } = useAcademy();
   const query = useSearchParams();
@@ -21,6 +94,9 @@ export default function MentorPanel() {
     (l) => l.lesson.id === query.get("lesson"),
   )?.lesson;
   const [models, list] = useState<string[] | null>(null);
+  const [connection, setConnection] = useState<ModelStatus["reason"]>();
+  const [snippet, setSnippet] = useState("");
+  const [filter, setFilter] = useState("");
   const [message, ask] = useState("");
   const [reply, setReply] = useState("");
   const [notice, info] = useState("");
@@ -38,11 +114,13 @@ export default function MentorPanel() {
 
   async function connect() {
     try {
-      const status = await api<{ models: string[] }>("mentor");
+      const status = await api<ModelStatus>("mentor");
+      setConnection(status.reason);
       list(status.models);
       info("");
     } catch (e) {
       list([]);
+      setConnection("offline");
       info(reason(e));
     }
   }
@@ -105,6 +183,21 @@ export default function MentorPanel() {
       reading(false);
     }
   }
+  const context = [
+    snippet.trim() ? "Фрагмент кода или вывод: " + snippet : "",
+    previous ? "Предыдущее сообщение: " + previous.content.slice(0, 3000) : "",
+    lesson && includeLesson
+      ? [lesson.title, lesson.body, lesson.example?.code].join("\n")
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 8000);
+  const hits = history?.messages.filter((entry) =>
+    entry.content
+      .toLocaleLowerCase("ru-RU")
+      .includes(filter.trim().toLocaleLowerCase("ru-RU")),
+  );
   async function send() {
     if (controller.current || !ready || !model || !message.trim()) return;
     const abort = new AbortController();
@@ -112,17 +205,6 @@ export default function MentorPanel() {
     wait(true);
     setReply("");
     info("");
-    const context = [
-      previous
-        ? "Предыдущее сообщение: " + previous.content.slice(0, 3000)
-        : "",
-      lesson && includeLesson
-        ? [lesson.title, lesson.body, lesson.example?.code].join("\n")
-        : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n")
-      .slice(0, 8000);
     let received = false;
     try {
       const res = await fetch("/api/mentor", {
@@ -144,6 +226,7 @@ export default function MentorPanel() {
       }
       if (!text.trim()) throw Error("Модель вернула пустой ответ.");
       ask("");
+      setSnippet("");
       select(null);
       info(
         res.headers.get("x-mentor-saved") === "1"
@@ -185,11 +268,15 @@ export default function MentorPanel() {
         ) : !models.length ? (
           <>
             <h2>Нет доступной модели</h2>
-            <p>
-              Запусти Ollama с установленной локальной моделью и перезапусти
-              академию с переменной <code>ACADEMY_OLLAMA=1</code>. Уроки, задачи
-              и сохранённая история доступны и без неё.
+            <p role="status">
+              {connection === "disabled"
+                ? "Доступ к Ollama выключен в академии."
+                : connection === "offline"
+                  ? "Нет связи с локальной службой Ollama. Проверь, что она работает на 127.0.0.1:11434."
+                  : "Ollama подключена, но не нашлось установленных локальных моделей."}{" "}
+              Уроки, задачи и сохранённая история доступны и без неё.
             </p>
+            <Setup />
             <button className="btn" onClick={connect}>
               Проверить подключение
             </button>
@@ -197,6 +284,14 @@ export default function MentorPanel() {
         ) : (
           <>
             <div className="row">
+              <strong>Ollama подключена</strong>
+              <button
+                className="btn"
+                disabled={busy || saving}
+                onClick={connect}
+              >
+                Проверить подключение
+              </button>
               {models.map((m) => (
                 <button
                   key={m}
@@ -236,6 +331,22 @@ export default function MentorPanel() {
                 </button>
               </div>
             )}
+            <div className="row" aria-label="Шаблоны вопросов">
+              {presets.map(([label, question]) => (
+                <button
+                  type="button"
+                  className="btn"
+                  key={label}
+                  disabled={busy || !!message.trim()}
+                  onClick={() => {
+                    ask(question);
+                    document.getElementById("mentor-question")?.focus();
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <label>
               Вопрос или фрагмент кода
               <textarea
@@ -248,6 +359,53 @@ export default function MentorPanel() {
                 onChange={(e) => ask(e.target.value)}
               />
             </label>
+            <details>
+              <summary style={{ cursor: "pointer" }}>
+                Приложить код или текст ошибки{" "}
+                {snippet ? "(" + snippet.length + " знаков)" : ""}
+              </summary>
+              <p>
+                Вставь только нужные строки без ключей и личных данных. Редактор
+                не читается автоматически. Вложение не сохраняется отдельно, но
+                модель может процитировать его в ответе.
+              </p>
+              <textarea
+                aria-label="Код или ошибка"
+                rows={5}
+                className="field"
+                disabled={busy}
+                maxLength={3000}
+                value={snippet}
+                onChange={(e) => setSnippet(e.target.value)}
+              />
+              {!!snippet && (
+                <button
+                  className="btn"
+                  onClick={() => setSnippet("")}
+                  disabled={busy}
+                >
+                  Убрать код
+                </button>
+              )}
+            </details>
+            {context && (
+              <details>
+                <summary style={{ cursor: "pointer" }}>
+                  Что получит модель помимо вопроса ({context.length} из 8000
+                  знаков)
+                </summary>
+                <pre
+                  style={{
+                    whiteSpace: "pre-wrap",
+                    overflowWrap: "anywhere",
+                    maxHeight: "16rem",
+                    overflowY: "auto",
+                  }}
+                >
+                  {context}
+                </pre>
+              </details>
+            )}
             {busy ? (
               <button
                 className="btn"
@@ -303,7 +461,22 @@ export default function MentorPanel() {
             Показать более ранние сообщения
           </button>
         )}
-        {history?.messages.map((entry) => (
+        {!!history?.messages.length && (
+          <label>
+            Поиск в загруженной истории
+            <input
+              type="search"
+              className="field"
+              value={filter}
+              maxLength={200}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </label>
+        )}
+        {!!history?.messages.length && !hits?.length && (
+          <p>В загруженных сообщениях совпадений нет.</p>
+        )}
+        {hits?.map((entry) => (
           <article key={entry.id} className="stack">
             <div className="row">
               <strong>{entry.role === "user" ? "Ты" : entry.model}</strong>

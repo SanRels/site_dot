@@ -48,6 +48,7 @@ test("Наставник: локальные модели, журнал SQLite, 
     rmSync(dir, { recursive: true, force: true });
   });
   let calls = 0;
+  let offline = false;
   let reply = () =>
     new Response(token("Стек ") + token("растёт.") + '{"done":true}');
   t.mock.method(
@@ -55,6 +56,7 @@ test("Наставник: локальные модели, журнал SQLite, 
     "fetch",
     async (url: string, options: RequestInit) => {
       calls++;
+      if (offline) throw Error("Нет локальной службы в тесте");
       assert.equal(options.redirect, "error");
       if (url === "http://127.0.0.1:11434/api/tags")
         return Response.json({
@@ -76,8 +78,12 @@ test("Наставник: локальные модели, журнал SQLite, 
   );
   process.env.ACADEMY_OLLAMA = "0";
   assert.equal((await ask(req(input))).status, 503);
+  assert.equal((await (await getModels(req())).json()).reason, "disabled");
   assert.equal(calls, 0);
   process.env.ACADEMY_OLLAMA = "1";
+  offline = true;
+  assert.equal((await (await getModels(req())).json()).reason, "offline");
+  offline = false;
   assert.deepEqual(await (await getModels(req())).json(), {
     available: true,
     models: ["local:7b"],

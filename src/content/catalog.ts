@@ -1,3 +1,6 @@
+import { frontendPlus } from "./frontend-plus";
+import { opsPlus } from "./ops-plus";
+import { cppPlus } from "./cpp-plus";
 import { arithmetic, streak, lowerBound } from "./bridges";
 import { listState, reduce, microtask } from "./browser-path";
 import { argumentsLesson, sortLesson, lineReader } from "./shell-path";
@@ -63,7 +66,7 @@ export const tracks: Track[] = [
       ...intermediate.cpp,
       ...advanced.cpp,
       ...applied.cpp,
-      ...engineering.cpp, lowerBound
+      ...engineering.cpp, lowerBound, ...cppPlus
     ]
   },
   {
@@ -87,7 +90,7 @@ export const tracks: Track[] = [
       ...intermediate.frontend, microtask,
       ...advanced.frontend,
       ...applied.frontend,
-      ...engineering.frontend
+      ...engineering.frontend, ...frontendPlus
     ]
   },
   {
@@ -111,7 +114,7 @@ export const tracks: Track[] = [
       ...intermediate.devops,
       ...advanced.devops,
       ...applied.devops,
-      ...engineering.devops
+      ...engineering.devops, ...opsPlus
     ]
   }
 ];

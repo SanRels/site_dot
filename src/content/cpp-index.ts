@@ -62,4 +62,70 @@ export const cppIndex = [
     description:
       "Упорядочь задачи без нарушения исходного порядка при равных приоритетах.",
   },
+  {
+    id: "range-sum",
+    lesson: "cpp-prefix",
+    title: "Суммы по запросам",
+    description: "Ответь на серию запросов с полуоткрытыми границами.",
+  },
+  {
+    id: "balance-index",
+    lesson: "cpp-prefix",
+    title: "Равновесие нагрузки",
+    description: "Найди первый элемент с равными суммами слева и справа.",
+  },
+  {
+    id: "best-window",
+    lesson: "cpp-window",
+    title: "Самый загруженный интервал",
+    description:
+      "Сохрани самое раннее максимальное окно даже для отрицательных значений.",
+  },
+  {
+    id: "rolling-threshold",
+    lesson: "cpp-window",
+    title: "Окна с тревогами",
+    description: "Подсчитай все окна с нужным количеством превышений.",
+  },
+  {
+    id: "match-brackets",
+    lesson: "cpp-stack",
+    title: "Проверка вложенности",
+    description: "Найди позицию первой неправильно закрытой скобки в строке.",
+  },
+  {
+    id: "undo-history",
+    lesson: "cpp-stack",
+    title: "История редактора",
+    description:
+      "Добавляй символы и отменяй изменения с обработкой пустой истории.",
+  },
+  {
+    id: "ticket-line",
+    lesson: "cpp-queue",
+    title: "Ограниченная очередь заявок",
+    description:
+      "Прими или отклони заявку, затем обслужи самого раннего клиента.",
+  },
+  {
+    id: "round-robin",
+    lesson: "cpp-queue",
+    title: "Планировщик по кругу",
+    description:
+      "Смоделируй выполнение задач до завершения без потери очередности.",
+  },
+  {
+    id: "fewest-steps",
+    lesson: "cpp-bfs",
+    title: "Маршрут между станциями",
+    description:
+      "Найди кратчайший путь в невзвешенном неориентированном графе.",
+  },
+  {
+    id: "group-count",
+    lesson: "cpp-bfs",
+    title: "Группы связанных узлов",
+    description:
+      "Подсчитай компоненты связности с учётом изолированных вершин.",
+  },
 ] as const;

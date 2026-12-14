@@ -27,6 +27,16 @@ const references: Record<string, string> = {
     "int n,x;cin>>n>>x;vector<int>a(n);for(int&v:a)cin>>v;auto p=lower_bound(a.begin(),a.end(),x);cout<<(p==a.end()?-1:p-a.begin());",
   "restore-order":
     'int n;cin>>n;vector<pair<int,string>> tasks(n);for(auto& t:tasks)cin>>t.first>>t.second;stable_sort(tasks.begin(),tasks.end(),[](auto& a,auto& b){return a.first>b.first;});for(int i=0;i<n;++i)cout<<(i?" ":"")<<tasks[i].second;',
+  "range-sum": String.raw`int n,q;cin>>n>>q;vector<long long> p(n+1);for(int i=1;i<=n;++i){cin>>p[i];p[i]+=p[i-1];}while(q--){int l,r;cin>>l>>r;cout<<p[r]-p[l]<<'\n';}`,
+  "balance-index": `int n;cin>>n;vector<long long>a(n);long long right=0,left=0;for(auto& x:a){cin>>x;right+=x;}int ans=-1;for(int i=0;i<n;++i){right-=a[i];if(right==left){ans=i;break;}left+=a[i];}cout<<ans;`,
+  "best-window": `int n,k; cin>>n>>k;vector<long long> a(n);for(auto& x:a)cin>>x;auto sum=accumulate(a.begin(),a.begin()+k,0LL),best=sum;int ix=0;for(int i=k;i<n;++i){sum+=a[i]-a[i-k];if(sum>best){best=sum;ix=i-k+1;}}cout<<ix<<' '<<best;`,
+  "rolling-threshold": `int n,k,m;cin>>n>>k>>m;vector<int>a(n);int total=0,bad=0;for(int i=0;i<n;++i){cin>>a[i];bad+=a[i]>80;if(i>=k)bad-=a[i-k]>80;if(i>=k-1&&bad>=m)++total;}cout<<total;`,
+  "match-brackets": `string s,stack;getline(cin,s);string opens="([{",closes=")]}";size_t i=0;for(;i<s.size();++i){auto pos=closes.find(s[i]);if(pos==string::npos)stack.push_back(s[i]);else if(stack.empty()||stack.back()!=opens[pos])break;else stack.pop_back();}if(i==s.size()&&stack.empty())cout<<"OK";else cout<<i;`,
+  "undo-history": `string s,out;getline(cin,s);for(char c:s)if(c!='#')out+=c;else if(!out.empty())out.pop_back();cout<<(out.empty()?"EMPTY":out);`,
+  "ticket-line": String.raw`int n,x;size_t k;cin>>k>>n;queue<int>q;while(n--){cin>>x;if(x==0){if(q.empty())cout<<"EMPTY\n";else{cout<<q.front()<<'\n';q.pop();}}else if(q.size()==k)cout<<"FULL\n";else q.push(x);}`,
+  "round-robin": `int n;cin>>n;queue<pair<int,int>> q;for(int i=1;i<=n;++i){int t;cin>>t;q.emplace(i,t);}bool first=true;while(!q.empty()){auto [id,t]=q.front();q.pop();if(--t)q.emplace(id,t);else{cout<<(first?"":" ")<<id;first=false;}}`,
+  "fewest-steps": `int n,m,s,t;cin>>n>>m>>s>>t;vector<vector<int>> g(n);while(m--){int a,b;cin>>a>>b;g[a].push_back(b);g[b].push_back(a);}vector<int>d(n,-1);queue<int> q;d[s]=0;q.push(s);while(!q.empty()){int u=q.front();q.pop();for(int v:g[u])if(d[v]==-1){d[v]=d[u]+1;q.push(v);}}cout<<d[t];`,
+  "group-count": `int n,m;cin>>n>>m;vector<vector<int>> g(n);while(m--){int a,b;cin>>a>>b;g[a].push_back(b);g[b].push_back(a);}vector<bool>seen(n);int groups=0;for(int i=0;i<n;++i){if(seen[i])continue;++groups;queue<int> q;q.push(i);seen[i]=true;while(!q.empty()){int u=q.front();q.pop();for(int v:g[u])if(!seen[v]){seen[v]=true;q.push(v);}}}cout<<groups;`,
 };
 test("Публичный индекс C++ соответствует серверным задачам и урокам", () => {
   const cpp = tracks.find((t) => t.id === "cpp")!;
@@ -62,7 +72,16 @@ test(
         .map(([id, code]) => 'if(task=="' + id + '"){' + code + " return 0;}")
         .join("\n");
       const source =
-        ["iostream", "vector", "algorithm", "string", "map", "utility"]
+        [
+          "iostream",
+          "vector",
+          "algorithm",
+          "string",
+          "map",
+          "utility",
+          "numeric",
+          "queue",
+        ]
           .map((h) => "#include <" + h + ">")
           .join("\n") +
         "\nusing namespace std; int main(int argc,char** argv){if(argc!=2)return 1;string task=argv[1];" +

@@ -3,6 +3,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import MentorPanel from "@/components/mentor/MentorPanel";
+import {
+  courseTracks,
+  isCourseTrack,
+  type CourseTrack,
+} from "@/content/track-scope";
 import { useDraft, SaveStatus } from "./Draft";
 import { Notebook } from "./Notebook";
 import { Restore } from "./Restore";
@@ -27,6 +32,13 @@ type Card = {
   back: string;
   dueAt: string;
   streak: number;
+  trackId?: CourseTrack | null;
+};
+const scopeTitles: Record<CourseTrack | "personal", string> = {
+  cpp: "C++",
+  frontend: "Фронтенд",
+  devops: "DevOps",
+  personal: "Личные без направления",
 };
 export function Notes() {
   return (
@@ -37,17 +49,34 @@ export function Notes() {
 }
 
 export function Review() {
-  const selectedId = useSearchParams().get("card");
+  const params = useSearchParams();
+  const raw = params.get("track");
+  const scope = isCourseTrack(raw) ? raw : "personal";
+  return (
+    <ReviewDeck key={scope} scope={scope} selectedId={params.get("card")} />
+  );
+}
+function ReviewDeck({
+  scope,
+  selectedId,
+}: {
+  scope: CourseTrack | "personal";
+  selectedId: string | null;
+}) {
   const [openedCard, showCard] = useState<string | null>(null);
-  const draft = useDraft("review.new", { front: "", back: "" }, (v) => {
-    const card = v as Partial<Card> | null;
-    return (
-      typeof card?.front === "string" &&
-      card.front.length <= 1000 &&
-      typeof card.back === "string" &&
-      card.back.length <= 5000
-    );
-  });
+  const draft = useDraft(
+    scope === "personal" ? "review.new" : "review.new." + scope,
+    { front: "", back: "" },
+    (v) => {
+      const card = v as Partial<Card> | null;
+      return (
+        typeof card?.front === "string" &&
+        card.front.length <= 1000 &&
+        typeof card.back === "string" &&
+        card.back.length <= 5000
+      );
+    },
+  );
   const { front, back } = draft.value;
   const [cards, list] = useState<Card[]>([]),
     [notice, info] = useState(""),
@@ -55,7 +84,7 @@ export function Review() {
   const [show, reveal] = useState(false),
     [now, tick] = useState(0);
   useEffect(() => {
-    api<{ cards: Card[] }>("flashcards")
+    api<{ cards: Card[] }>("flashcards?track=" + scope)
       .then((r) => {
         list(r.cards);
         tick(Date.now());
@@ -63,7 +92,7 @@ export function Review() {
       .catch((e) => info(reason(e)));
     const h = setInterval(() => tick(Date.now()), 30000);
     return () => clearInterval(h);
-  }, []);
+  }, [scope]);
   async function update(
     data:
       | { front: string; back: string }
@@ -71,7 +100,10 @@ export function Review() {
   ) {
     wait(true);
     try {
-      const { card } = await api<{ card: Card }>("flashcards", data);
+      const { card } = await api<{ card: Card }>("flashcards", {
+        ...data,
+        track: scope,
+      });
       list((old) =>
         [...old.filter((c) => c.id !== card.id), card].sort((a, b) =>
           a.dueAt.localeCompare(b.dueAt),
@@ -103,6 +135,18 @@ export function Review() {
       <Heading title="Карточки">
         Попробуй ответить вслух до того, как откроешь обратную сторону.
       </Heading>
+      <nav className="row" aria-label="Колоды направления">
+        {[...courseTracks, "personal" as const].map((id) => (
+          <Link
+            className={id === scope ? "btn primary" : "btn"}
+            key={id}
+            aria-current={id === scope ? "page" : undefined}
+            href={"/review?track=" + id}
+          >
+            {scopeTitles[id]}
+          </Link>
+        ))}
+      </nav>
       {selectedId && (
         <section className="panel stack" aria-labelledby="selected-card">
           <h2 id="selected-card">Карточка из поиска</h2>
@@ -134,7 +178,7 @@ export function Review() {
           ) : (
             <p>{now ? "Карточка не найдена." : "Загружаем карточку…"}</p>
           )}
-          <Link className="textlink" href="/review">
+          <Link className="textlink" href={"/review?track=" + scope}>
             К очереди повторения
           </Link>
         </section>
@@ -197,7 +241,10 @@ export function Review() {
                   Ближайшее повторение:{" "}
                   {new Date(cards[0].dueAt).toLocaleString("ru-RU")}
                 </p>
-                <Link className="textlink" href="/manuals">
+                <Link
+                  className="textlink"
+                  href={scope === "personal" ? "/course" : "/course/" + scope}
+                >
                   К программе обучения <ArrowRight aria-hidden size={16} />
                 </Link>
               </>
@@ -240,7 +287,7 @@ export function Review() {
                 className="field"
                 id="new-card-question"
                 rows={3}
-                placeholder="Например, чем margin отличается от padding?"
+                placeholder="Один вопрос по выбранному направлению"
                 value={front}
                 maxLength={1000}
                 onChange={(e) => draft.change({ front: e.target.value, back })}

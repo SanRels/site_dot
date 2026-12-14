@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { isCourseTrack, type CourseTrack } from "@/content/track-scope";
 import { ManualProgress } from "./ManualProgress";
 import Markdown from "react-markdown";
 import {
@@ -404,8 +406,13 @@ export function LessonView({
   );
 }
 export function Practice() {
+  const raw = useSearchParams().get("track");
+  const initial = isCourseTrack(raw) ? raw : "all";
+  return <PracticeDesk key={initial} initial={initial} />;
+}
+function PracticeDesk({ initial }: { initial: CourseTrack | "all" }) {
   const { completed, settings, setPrefs, attempts } = useAcademy();
-  const [filter, select] = useState("all"),
+  const [filter, select] = useState<string>(initial),
     [status, mark] = useState("all"),
     [q, set] = useState("");
   const [unfolded, expand] = useState(false);
@@ -1189,7 +1196,7 @@ const searchGroups = [
 type ResultGroup = (typeof searchGroups)[number][0];
 function resultGroup(href: string): ResultGroup {
   if (href.startsWith("/manuals/")) return "manual";
-  if (href.startsWith("/learn/")) return "learn";
+  if (href.startsWith("/learn/") || href.startsWith("/course/")) return "learn";
   if (href.startsWith("/sandbox?") || href.startsWith("/practice#"))
     return "practice";
   if (href.startsWith("/projects#")) return "project";
@@ -1201,9 +1208,14 @@ const batch = 24;
 export function Search() {
   const [query, updateQuery] = useState(""),
     [notes, load] = useState<{ title: string; body: string; id: string }[]>([]),
-    [cards, setCards] = useState<{ front: string; back: string; id: string }[]>(
-      [],
-    ),
+    [cards, setCards] = useState<
+      {
+        front: string;
+        back: string;
+        id: string;
+        trackId?: CourseTrack | null;
+      }[]
+    >([]),
     [error, fail] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -1232,7 +1244,7 @@ export function Search() {
       indexEntries([
         ...navigation,
         {
-          href: "/manuals",
+          href: "/course",
           category: "Раздел",
           title: "Программа обучения",
           text: "методички лабораторные работы практические задания обучение",
@@ -1299,7 +1311,11 @@ export function Search() {
           text: n.body,
         })),
         ...cards.map((c) => ({
-          href: "/review?card=" + encodeURIComponent(c.id),
+          href:
+            "/review?card=" +
+            encodeURIComponent(c.id) +
+            "&track=" +
+            (c.trackId ?? "personal"),
           title: c.front,
           category: "Карточка",
           text: c.back,

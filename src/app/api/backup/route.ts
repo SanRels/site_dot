@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { isCourseTrack } from '@/content/track-scope';
 import { database } from '../../../server/db';
 import { body, endpoint, identifier, InputError, record, str, json } from '../../../server/http';
 
@@ -26,7 +27,7 @@ function parse(raw:string) {
   if(src.version!==1) throw new InputError('Поддерживаются только резервные копии версии 1');
   return {
     notes:list(src.notes,5000).map(value=>{ const n=record(value); return {id:identifier(n.id),title:str(n.title,150),body:str(n.body,30000,true),updatedAt:date(n.updatedAt)}; }),
-    cards:list(src.cards,5000).map(value=>{ const n=record(value); return {id:identifier(n.id),front:str(n.front,1000),back:str(n.back,5000),dueAt:date(n.dueAt),streak:integer(n.streak,6),lastReviewedAt:n.lastReviewedAt===null?null:date(n.lastReviewedAt)}; }),
+    cards:list(src.cards,5000).map(value=>{ const n=record(value); if(n.trackId!==undefined && n.trackId!==null && !isCourseTrack(n.trackId)) throw new InputError('Неизвестное направление карточки'); return {id:identifier(n.id),trackId:typeof n.trackId==='string'?n.trackId:null,front:str(n.front,1000),back:str(n.back,5000),dueAt:date(n.dueAt),streak:integer(n.streak,6),lastReviewedAt:n.lastReviewedAt===null?null:date(n.lastReviewedAt)}; }),
     settings:list(src.settings,300).map(value=>{ const n=record(value), key=str(n.key,50); if(!/^[a-zA-Z][a-zA-Z0-9_-]{0,49}$/.test(key)) throw new InputError('Некорректное имя настройки'); const rawValue=str(n.value,2000); let v:unknown; try{v=JSON.parse(rawValue);}catch{throw new InputError('Некорректное значение настройки');} if(!(['boolean','string','number'].includes(typeof v)) || (typeof v==='string' && v.length>300) || (typeof v==='number' && !Number.isFinite(v))) throw new InputError('Некорректное значение настройки'); return {id:key,value:JSON.stringify(v)}; }),
     attempts:list(src.attempts,10000).map(value=>{ const n=record(value); const trackId=identifier(n.trackId), lessonId=identifier(n.lessonId), choice=integer(n.choice,10000), correct=integer(n.correct,1), createdAt=date(n.createdAt); return {id:digest(JSON.stringify([trackId,lessonId,choice,correct,createdAt])),trackId,lessonId,choice,correct,createdAt}; }),
   };
@@ -36,7 +37,7 @@ export const GET = endpoint(() => {
   return new Response(JSON.stringify({
     version:1,
     notes:db.prepare('SELECT * FROM notes ORDER BY updatedAt,id').all(),
-    cards:db.prepare('SELECT * FROM cards ORDER BY dueAt,id').all(),
+    cards:db.prepare('SELECT c.*,t.trackId FROM cards c LEFT JOIN card_tracks t ON t.cardId=c.id ORDER BY c.dueAt,c.id').all(),
     attempts:db.prepare('SELECT trackId,lessonId,choice,correct,createdAt FROM attempts UNION ALL SELECT trackId,lessonId,choice,reportedCorrect AS correct,createdAt FROM imported_attempts ORDER BY createdAt').all(),
     settings:db.prepare('SELECT * FROM settings ORDER BY key').all(),
   }),{headers:{'content-type':'application/json','content-disposition':'attachment; filename="dev-academy-backup.json"','cache-control':'no-store'}});
@@ -68,11 +69,12 @@ export const POST = endpoint(async request => {
     }
     const seenNote=db.prepare('SELECT 1 FROM notes WHERE id=?'), addNote=db.prepare('INSERT INTO notes VALUES(?,?,?,?)');
     const seenCard=db.prepare('SELECT 1 FROM cards WHERE id=?'), addCard=db.prepare('INSERT INTO cards(id,front,back,streak,dueAt,lastReviewedAt) VALUES(?,?,?,?,?,?)');
+    const addCardTrack=db.prepare('INSERT INTO card_tracks (cardId,trackId) VALUES (?,?)');
     const seenSetting=db.prepare('SELECT 1 FROM settings WHERE key=?'), addSetting=db.prepare('INSERT INTO settings (key,value) VALUES (?,?)');
     const seenArchive=db.prepare('SELECT 1 FROM imported_attempts WHERE fingerprint=?'), seenAttempt=db.prepare('SELECT 1 FROM attempts WHERE lessonId=? AND createdAt=? AND trackId=? AND choice=? AND correct=? LIMIT 1'), addAttempt=db.prepare('INSERT INTO imported_attempts VALUES (?,?,?,?,?,?)');
     const summary={
       notes:merge(data.notes,n=>Boolean(seenNote.get(n.id)),n=>{addNote.run(n.id,n.title,n.body,n.updatedAt);}),
-      cards:merge(data.cards,c=>Boolean(seenCard.get(c.id)),c=>{addCard.run(c.id,c.front,c.back,c.streak,c.dueAt,c.lastReviewedAt);}),
+      cards:merge(data.cards,c=>Boolean(seenCard.get(c.id)),c=>{addCard.run(c.id,c.front,c.back,c.streak,c.dueAt,c.lastReviewedAt); if(c.trackId) addCardTrack.run(c.id,c.trackId);}),
       // A portable JSON file cannot grant consent on the receiving computer.
       // Count the exclusions in both the preview and the transactional merge.
       settings:merge(data.settings,

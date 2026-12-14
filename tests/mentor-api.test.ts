@@ -50,6 +50,7 @@ test("Наставник: локальные модели, журнал SQLite, 
   let calls = 0;
   let offline = false;
   let malformedTags = false;
+  let qwenMode: "quick" | "deep" | undefined;
   let reply = () =>
     new Response(token("Стек ") + token("растёт.") + '{"done":true}');
   t.mock.method(
@@ -70,6 +71,7 @@ test("Наставник: локальные модели, журнал SQLite, 
                   "not a record",
                   { name: "local:7b" },
                   { name: "local:7b" },
+                  ...(qwenMode ? [{ name: "qwen3.5:9b" }] : []),
                   { name: "bad name with spaces" },
                   { name: "alias", remote_host: "remote" },
                   { name: "alias2", remote_model: "remote" },
@@ -80,8 +82,22 @@ test("Наставник: локальные модели, журнал SQLite, 
         );
       assert.equal(url, "http://127.0.0.1:11434/api/chat");
       const payload = JSON.parse(String(options.body));
-      assert.equal(payload.model, input.model);
-      assert.deepEqual(payload.options, { num_ctx: 4096, num_predict: 480 });
+      assert.equal(payload.model, qwenMode ? "qwen3.5:9b" : input.model);
+      assert.deepEqual(
+        payload.options,
+        qwenMode
+          ? {
+              num_ctx: qwenMode === "deep" ? 4096 : 3072,
+              num_predict: qwenMode === "deep" ? 768 : 384,
+            }
+          : { num_ctx: 4096, num_predict: 480 },
+      );
+      if (qwenMode) {
+        assert.equal(payload.think, qwenMode === "deep");
+        assert.equal(payload.keep_alive, "1m");
+      } else {
+        assert.equal(payload.think, undefined);
+      }
       assert.equal(payload.messages.length, 2);
       return reply();
     },
@@ -238,4 +254,25 @@ test("Наставник: локальные модели, журнал SQLite, 
   );
   assert.equal((await tail()).status, "interrupted");
   assert.equal((await tail()).content, "Контрольная точка");
+
+  await prefs(req({ settings: { localMentorEnabled: false } }));
+  assert.equal((await (await getModels(req())).json()).reason, "disabled");
+  await prefs(req({ settings: { localMentorEnabled: true } }));
+  delete process.env.ACADEMY_OLLAMA;
+  reply = () => new Response(token("Проверка") + '{"done":true}\n');
+  for (const mode of ["quick", "deep"] as const) {
+    qwenMode = mode;
+    const guide = await ask(
+      req({
+        ...input,
+        model: "qwen3.5:9b",
+        mode,
+        level: "beginner",
+        remember: false,
+      }),
+    );
+    assert.equal(await guide.text(), "Проверка");
+  }
+  process.env.ACADEMY_OLLAMA = "0";
+  assert.equal((await (await getModels(req())).json()).reason, "disabled");
 });

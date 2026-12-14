@@ -65,7 +65,7 @@ test("Ollama: нет запроса без разрешения, один лок
       Buffer.from(
         JSON.stringify({
           models: [
-            { name: "qwen2.5-coder:7b" },
+            { name: "qwen3.5:9b" },
             { name: "personal-model" },
             { name: "large:cloud" },
             { name: "other", remote_model: "cloud" },
@@ -84,15 +84,40 @@ test("Ollama: нет запроса без разрешения, один лок
     [observed.host, observed.port, observed.path, observed.agent],
     ["127.0.0.1", 11434, "/api/tags", false],
   );
-  assert.match(msg, /в ответе: 2.*есть в списке/);
+  assert.match(msg, /в ответе: 2.*qwen3\.5:9b — есть в списке/);
+  assert.match(msg, /qwen3\.5:4b — не найден/);
   assert.doesNotMatch(msg, /personal|private|other|large/);
   assert.match(
     modelReport(
       JSON.stringify({
-        models: [{ name: "qwen2.5-coder:7b", remote_host: "private" }],
+        models: [{ name: "qwen3.5:9b", remote_host: "private" }],
       }),
     ),
-    /не найден/,
+    /qwen3\.5:9b — не найден/,
+  );
+});
+
+test("Ollama: различает точные теги 9B и 4B, не раскрывает чужие алиасы", () => {
+  const values = [
+    null,
+    {},
+    { name: "qwen3.5:9b", remote_model: "cloud" },
+    { name: "qwen3.5:9b-preview" },
+    { name: "qwen3.5:4b" },
+    { name: "qwen3.5:4b" },
+  ];
+  const msg = modelReport(JSON.stringify({ models: values }));
+  assert.match(
+    msg,
+    /в ответе: 2.*qwen3\.5:9b — не найден.*qwen3\.5:4b — есть в списке/,
+  );
+  assert.doesNotMatch(msg, /preview|cloud/);
+  const both = modelReport(
+    JSON.stringify({ models: [...values, { name: "qwen3.5:9b" }] }),
+  );
+  assert.match(
+    both,
+    /qwen3\.5:9b — есть в списке.*qwen3\.5:4b — есть в списке/,
   );
 });
 

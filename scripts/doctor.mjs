@@ -92,8 +92,8 @@ export function cgroupReport(raw, read = text) {
   );
 }
 
-// Не показываем имена, метаданные и адреса моделей. Только наличие нужного
-// локального тега и число совместимых записей, без обращения к генерации.
+// Из списка показываем только наличие двух рекомендованных локальных тегов.
+// Не выводим неизвестные имена, метаданные и адреса моделей.
 export function modelReport(body) {
   const { models } = JSON.parse(body);
   if (!Array.isArray(models)) throw Error("Нет списка");
@@ -110,12 +110,18 @@ export function modelReport(body) {
       )
       .map((m) => m.name),
   );
+  const tags = ["qwen3.5:9b", "qwen3.5:4b"]
+    .map(
+      (name) =>
+        name + " — " + (names.has(name) ? "есть в списке" : "не найден"),
+    )
+    .join("; ");
   return (
     "Ollama отвечает; локальных тегов в ответе: " +
     names.size +
-    ". qwen2.5-coder:7b — " +
-    (names.has("qwen2.5-coder:7b") ? "есть в списке" : "не найден") +
-    ". Генерация не проверялась."
+    ". " +
+    tags +
+    ". Версию службы и первый ответ проверьте в мастере «Настроить Ollama»."
   );
 }
 

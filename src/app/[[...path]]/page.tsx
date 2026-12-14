@@ -170,6 +170,11 @@ export default async function Page({
               category: "Программа · " + courseNames[track],
               text: [
                 module.title,
+                block.example.language,
+                /<style[\s>]|\.css\b/i.test(block.example.code) ? "CSS" : "",
+                /<script[\s>]|\.js\b/i.test(block.example.code)
+                  ? "JavaScript"
+                  : "",
                 block.goal,
                 block.term,
                 block.theory[0]?.slice(0, 600),

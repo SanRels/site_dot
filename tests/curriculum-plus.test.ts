@@ -26,7 +26,13 @@ function check(cwd: string, executable: string, args: string[], input = "") {
     input,
     timeout: 30000,
     maxBuffer: 65536,
-    env: { PATH: process.env.PATH, HOME: cwd, TMPDIR: cwd, LC_ALL: "C" },
+    env: {
+      PATH: process.env.PATH,
+      NODE_ENV: "test",
+      HOME: cwd,
+      TMPDIR: cwd,
+      LC_ALL: "C",
+    },
   });
   assert.equal(
     result.status,

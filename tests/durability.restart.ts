@@ -309,7 +309,7 @@ test("v2 → v4, завершение процесса, чистый брауз�
       });
       assert.equal(response.status(), 201);
       const meta = await response.json();
-      assert.equal(meta.schemaVersion, 3);
+      assert.equal(meta.schemaVersion, 4);
       name = meta.name;
       assert.match(name, /-manual-v4-.*\.sqlite$/);
     });

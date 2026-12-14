@@ -1,3 +1,7 @@
+import { workshops5 } from "./project-path5";
+import { cppPath5 } from "./path5-cpp";
+import { webPath5 } from "./path5-web";
+import { opsPath5 } from "./path5-ops";
 import { cppPath4 } from "./cpp-path4";
 import { webPath4 } from "./web-path4";
 import { opsPath4 } from "./ops-path4";
@@ -70,7 +74,7 @@ export const tracks: Track[] = withGuidance([
       ...intermediate.cpp,
       ...advanced.cpp,
       ...applied.cpp,
-      ...engineering.cpp, lowerBound, ...cppPlus, ...cppPath4
+      ...engineering.cpp, lowerBound, ...cppPlus, ...cppPath4, ...cppPath5
     ]
   },
   {
@@ -94,7 +98,7 @@ export const tracks: Track[] = withGuidance([
       ...intermediate.frontend, microtask,
       ...advanced.frontend,
       ...applied.frontend,
-      ...engineering.frontend, ...frontendPlus, ...webPath4
+      ...engineering.frontend, ...frontendPlus, ...webPath4, ...webPath5
     ]
   },
   {
@@ -118,7 +122,7 @@ export const tracks: Track[] = withGuidance([
       ...intermediate.devops,
       ...advanced.devops,
       ...applied.devops,
-      ...engineering.devops, ...opsPlus, ...opsPath4
+      ...engineering.devops, ...opsPlus, ...opsPath4, ...opsPath5
     ]
   }
 ]);
@@ -151,6 +155,7 @@ export const projects: CurriculumProject[] = [
     milestones:["Запишите требуемые версии и проверьте конфигурацию Compose.","Подключите сервисы по внутренней сети; откройте только нужный порт.","Отдельно проверьте готовность приложения и операцию с данными, затем потренируйте восстановление из тестовой копии."],
     acceptance:["С нуля можно повторить описанные шаги без секретов из репозитория.","Перезапуск сохраняет данные через том.","Зафиксировано, что проверка готовности не заменяет проверку восстановления."]
   },
+  ...workshops5.map(({ project }) => project),
   {
     id:"capstone-telemetry",trackId:"capstone",title:"Сервис телеметрии от кода до эксплуатации",
     goal:"Построить учебный сервис с C++ обработкой, интерфейсом состояния и воспроизводимой инфраструктурой.",

@@ -1,3 +1,5 @@
+import { workshops5 } from "./project-path5";
+
 export type Kit = {
   level: "Начальный" | "Средний" | "Углублённый";
   prerequisites: string[];
@@ -102,6 +104,7 @@ networks:
         "# Учебный прогон\n\nВерсии инструментов и образов:\nАдрес прокси:\nТестовая запись:\nОтвет до перезапуска:\nОтвет после восстановления:\nПричина расхождения и исправление:\n",
     },
   },
+  ...Object.fromEntries(workshops5.map(({ project, kit }) => [project.id, kit])),
   "capstone-telemetry": {
     level: "Углублённый",
     prerequisites: [

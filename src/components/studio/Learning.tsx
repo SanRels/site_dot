@@ -409,6 +409,7 @@ export function Practice() {
     [status, mark] = useState("all"),
     [q, set] = useState("");
   const [unfolded, expand] = useState(false);
+  const practiceSearch = useRef<HTMLInputElement>(null);
   const filtered = lessons.filter(
     ({ lesson: l, track }) =>
       (filter === "all" || filter === track.id) &&
@@ -458,6 +459,7 @@ export function Practice() {
           <SearchIcon aria-hidden size={20} />
           <input
             className="field"
+            ref={practiceSearch}
             placeholder="Поиск по теме или заданию"
             aria-label="Поиск по теме или заданию"
             value={q}
@@ -539,8 +541,38 @@ export function Practice() {
           Найдено: {filtered.length}
         </span>
       </div>
-      <div className={"panel " + css.tasks}>
-        {!filtered.length && <p>Заданий с такими условиями нет.</p>}
+      <div className={"panel " + (filtered.length ? css.tasks : "stack")}>
+        {!filtered.length && (
+          <>
+            {status === "bookmarks" && !q.trim() && filter === "all" ? (
+              <>
+                <h3 className="row">
+                  <Bookmark size={20} aria-hidden />
+                  Как добавить закладку?
+                </h3>
+                <p>
+                  Открой список заданий и нажми на значок закладки справа от
+                  названия. Сохранённые задания появятся здесь.
+                </p>
+              </>
+            ) : (
+              <p>Заданий с такими условиями нет.</p>
+            )}
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                select("all");
+                mark("all");
+                set("");
+                expand(false);
+                practiceSearch.current?.focus();
+              }}
+            >
+              Сбросить фильтры
+            </button>
+          </>
+        )}
         {filtered
           .slice(0, unfolded || q.trim() ? filtered.length : 6)
           .map(({ track, lesson: l, href }) => (

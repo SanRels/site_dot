@@ -1240,7 +1240,8 @@ export function Projects() {
 }
 const searchGroups = [
   ["all", "Всё", LayoutGrid],
-  ["manual", "Программа", BookOpen],
+  ["course", "Программа", BookOpen],
+  ["manual", "Методички и архив", FileText],
   ["learn", "Справочник", Compass],
   ["practice", "Практика", SquareTerminal],
   ["project", "Проекты", FolderGit2],
@@ -1250,7 +1251,8 @@ const searchGroups = [
 type ResultGroup = (typeof searchGroups)[number][0];
 function resultGroup(href: string): ResultGroup {
   if (href.startsWith("/manuals/")) return "manual";
-  if (href.startsWith("/learn/") || href.startsWith("/course/")) return "learn";
+  if (href.startsWith("/course/")) return "course";
+  if (href.startsWith("/learn/")) return "learn";
   if (href.startsWith("/sandbox?") || href.startsWith("/practice#"))
     return "practice";
   if (href.startsWith("/projects#")) return "project";
@@ -1259,7 +1261,16 @@ function resultGroup(href: string): ResultGroup {
   return "pages";
 }
 const batch = 24;
-export function Search() {
+export function Search({
+  courseEntries,
+}: {
+  courseEntries: {
+    href: string;
+    title: string;
+    category: string;
+    text: string;
+  }[];
+}) {
   const [query, updateQuery] = useState(""),
     [notes, load] = useState<{ title: string; body: string; id: string }[]>([]),
     [cards, setCards] = useState<
@@ -1297,6 +1308,7 @@ export function Search() {
     () =>
       indexEntries([
         ...navigation,
+        ...courseEntries,
         {
           href: "/course",
           category: "Раздел",
@@ -1312,7 +1324,7 @@ export function Search() {
         ...manualWorks.map((w) => ({
           href: workHref(w),
           category: w.independent
-            ? "Самостоятельный DevOps"
+            ? "Архив DevOps"
             : "Методички · " + names[w.track],
           title: w.title,
           text: [
@@ -1375,7 +1387,7 @@ export function Search() {
           text: c.back,
         })),
       ]),
-    [notes, cards],
+    [notes, cards, courseEntries],
   );
   const [scope, updateScope] = useState<ResultGroup>("all");
   const [limit, setLimit] = useState(batch);

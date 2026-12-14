@@ -6,6 +6,7 @@ import {
 } from "@/components/course/Course";
 import {
   courseBlocks,
+  courseNames,
   courseTracks,
   isCourseTrack,
   locateCourseBlock,
@@ -160,7 +161,24 @@ export default async function Page({
     case "progress":
       return <Progress courseOverview={<CourseOverview />} />;
     case "search":
-      return <Search />;
+      return (
+        <Search
+          courseEntries={courseTracks.flatMap((track) =>
+            courseBlocks(track).map(({ block, module, href }) => ({
+              href,
+              title: block.title,
+              category: "Программа · " + courseNames[track],
+              text: [
+                module.title,
+                block.goal,
+                block.term,
+                block.theory[0]?.slice(0, 600),
+                block.practice.task.slice(0, 320),
+              ].join(" "),
+            })),
+          )}
+        />
+      );
     default:
       notFound();
   }

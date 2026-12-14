@@ -29,8 +29,9 @@ import { labs } from "../studio/PracticeLabs";
 import { useAcademy } from "../studio/Studio";
 import { useDraft, SaveStatus } from "../studio/Draft";
 import { useJournal, Roadmap, Environment, Knowledge } from "./Journal";
-import WebPrimer from "../studio/WebPrimer";
+import { CourseMap } from "./CourseMap";
 import { Preparation } from "./Preparation";
+import { Explanation, Inline, languageName } from "./Notation";
 import css from "./manuals.module.css";
 
 const icons = { cpp: Cpu, frontend: CodeXml, devops: Terminal };
@@ -61,7 +62,7 @@ function Snippet({ code, language }: { code: string; language: string }) {
   return (
     <div className="codebox">
       <div className="row spread">
-        <strong>{language}</strong>
+        <strong>{languageName(language)}</strong>
         <button
           type="button"
           className="textlink"
@@ -78,7 +79,7 @@ function Snippet({ code, language }: { code: string; language: string }) {
           Копировать
         </button>
       </div>
-      <pre tabIndex={0}>
+      <pre tabIndex={0} aria-label={languageName(language)}>
         <code>{code}</code>
       </pre>
       <small aria-live="polite">{message}</small>
@@ -101,7 +102,9 @@ function LinuxExtras() {
         {practice.map((p) => (
           <article className="stack panel" key={p.title}>
             <h3>{p.title}</h3>
-            <p>{p.prompt}</p>
+            <p>
+              <Inline text={p.prompt} />
+            </p>
             <Snippet code={p.command} language="Терминал" />
             <Reference url={p.reference} />
           </article>
@@ -161,156 +164,130 @@ export function Manuals({
           Справочник
         </Link>
       </div>
-      <header className="heading">
-        <h1>{title}</h1>
-        <p>
-          {work ? (
-            <>
-              {work.independent ? (
-                <>
-                  {work.independent.module} · {work.source.label}
-                </>
-              ) : (
-                <>
-                  {work.source.label} · {work.source.locator}
-                </>
-              )}
-            </>
-          ) : (
-            intro
-          )}
-        </p>
-      </header>
-      {recent &&
-        !work &&
-        (!track ||
-          (recent.track === track &&
-            (!subject || recent.discipline === subject.id))) && (
-          <Link href={workHref(recent)} className="resume">
-            <span>Продолжить</span>
-            <strong>{recent.title}</strong>
-            <ArrowRight size={18} aria-hidden />
-          </Link>
-        )}
-      {!track ? (
-        <div className="courseGrid">
-          {tracks.map(({ id, title }) => {
-            const Icon = icons[id];
-            return (
-              <Link
-                key={id}
-                href={"/manuals/" + id}
-                data-track={id}
-                className={"course panel " + css.track}
-              >
-                <div className="row">
-                  <Icon size={28} aria-hidden />
-                  <ArrowRight size={21} className="push" aria-hidden />
-                </div>
-                <h2>{title}</h2>
-                <p>{captions[id]}</p>
-                <div className={css.subjects}>
-                  {subjects
-                    .filter((s) => s.track === id)
-                    .map((s) => (
-                      <div key={s.id}>
-                        <strong>{s.title}</strong>
-                        <small>
-                          {worksOf(s).length
-                            ? (s.track === "devops" ? "Занятий: " : "Работ: ") +
-                              worksOf(s).length
-                            : "Нет подтверждённых работ"}
-                        </small>
-                      </div>
-                    ))}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      ) : !subject ? (
-        <section className="panel stack">
-          <h2>{track === "devops" ? "Личный маршрут" : "Дисциплины"}</h2>
-          <div>
-            {selection.map((s) => (
-              <Link href={subjectHref(s)} key={s.id} className="unit">
-                <div>
-                  <strong>{s.title}</strong>
-                  <p>{s.intro}</p>
-                  <small>
-                    {worksOf(s).length
-                      ? (s.track === "devops" ? "Занятий: " : "Работ: ") +
-                        worksOf(s).length
-                      : "Нет подтверждённых работ"}
-                  </small>
-                </div>
-                <ChevronRight className="push" size={20} aria-hidden />
-              </Link>
-            ))}
-          </div>
-        </section>
-      ) : work ? (
-        work.independent ? (
-          <Independent key={work.id} work={work} list={list} />
-        ) : (
-          <Work key={work.id} work={work} list={list} />
-        )
+      {subject && subject.id !== "devops" && !work && list.length ? (
+        <CourseMap
+          id={subject.id}
+          title={subject.title}
+          recent={recent}
+          list={list}
+        />
       ) : (
         <>
-          {subject.id === "algorithms" && <Preparation />}
-          {(subject.id === "it" || subject.id === "frontend") && (
-            <WebPrimer discipline={subject.id} />
-          )}
-          {track === "devops" && list.length ? (
-            <Roadmap list={list} />
-          ) : (
-            <section className="panel stack">
-              <h2>Работы по методичкам</h2>
-              {subject.id === "it" && (
-                <p>
-                  Нет подтверждённых материалов ИСПС: лабораторные №5, 9–12 и
-                  самостоятельные №2, 10 и 11. Их нет в этом маршруте.
-                </p>
-              )}
-              {list.length ? (
-                <div>
-                  {list.map((w, i) => (
-                    <Link key={w.id} className="unit" href={workHref(w)}>
-                      <span className="step">
-                        {String(
-                          w.discipline === "it"
-                            ? w.id.slice(-2)
-                            : w.track === "cpp"
-                              ? w.order
-                              : i + 1,
-                        ).padStart(2, "0")}
-                      </span>
-                      <div>
-                        <strong>{w.title}</strong>
-                        <p>
-                          {w.source.label} · {w.source.locator}
-                        </p>
-                      </div>
-                      <ChevronRight className="push" size={20} aria-hidden />
-                    </Link>
-                  ))}
-                </div>
-              ) : (
+          <header className="heading">
+            <h1>{title}</h1>
+            <p>
+              {work ? (
                 <>
+                  {work.independent ? (
+                    <>
+                      {work.independent.module} · {work.source.label}
+                    </>
+                  ) : (
+                    <>
+                      {work.source.label} · {work.source.locator}
+                    </>
+                  )}
+                </>
+              ) : (
+                intro
+              )}
+            </p>
+          </header>
+          {recent &&
+            !work &&
+            (!track ||
+              (recent.track === track &&
+                (!subject || recent.discipline === subject.id))) && (
+              <Link href={workHref(recent)} className="resume">
+                <span>Продолжить</span>
+                <strong>{recent.title}</strong>
+                <ArrowRight size={18} aria-hidden />
+              </Link>
+            )}
+          {!track ? (
+            <div className="courseGrid">
+              {tracks.map(({ id, title }) => {
+                const Icon = icons[id];
+                return (
+                  <Link
+                    key={id}
+                    href={"/manuals/" + id}
+                    data-track={id}
+                    className={"course panel " + css.track}
+                  >
+                    <div className="row">
+                      <Icon size={28} aria-hidden />
+                      <ArrowRight size={21} className="push" aria-hidden />
+                    </div>
+                    <h2>{title}</h2>
+                    <p>{captions[id]}</p>
+                    <div className={css.subjects}>
+                      {subjects
+                        .filter((s) => s.track === id)
+                        .map((s) => (
+                          <div key={s.id}>
+                            <strong>{s.title}</strong>
+                            <small>
+                              {worksOf(s).length
+                                ? (s.track === "devops"
+                                    ? "Занятий: "
+                                    : "Работ: ") + worksOf(s).length
+                                : "Нет подтверждённых работ"}
+                            </small>
+                          </div>
+                        ))}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : !subject ? (
+            <section className="panel stack">
+              <h2>{track === "devops" ? "Личный маршрут" : "Дисциплины"}</h2>
+              <div>
+                {selection.map((s) => (
+                  <Link href={subjectHref(s)} key={s.id} className="unit">
+                    <div>
+                      <strong>{s.title}</strong>
+                      <p>{s.intro}</p>
+                      <small>
+                        {worksOf(s).length
+                          ? (s.track === "devops" ? "Занятий: " : "Работ: ") +
+                            worksOf(s).length
+                          : "Нет подтверждённых работ"}
+                      </small>
+                    </div>
+                    <ChevronRight className="push" size={20} aria-hidden />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : work ? (
+            work.independent ? (
+              <Independent key={work.id} work={work} list={list} />
+            ) : (
+              <Work key={work.id} work={work} list={list} />
+            )
+          ) : (
+            <>
+              {track === "devops" && list.length ? (
+                <Roadmap list={list} />
+              ) : (
+                <section className="stack panel">
+                  <h2>Пока нет материалов</h2>
                   <p>
-                    Пока нет подтверждённых методических материалов для этой
-                    дисциплины. Уроки справочника доступны отдельно и не
-                    заменяют задания университета.
+                    Нет подтверждённых методических материалов для этой
+                    дисциплины.
                   </p>
                   <Link className="btn" href={"/learn/" + track}>
                     Открыть справочник
-                    <ArrowRight aria-hidden size={17} />
+                    <ArrowRight size={17} aria-hidden />
                   </Link>
-                </>
+                </section>
               )}
-            </section>
+              {track === "devops" && <LinuxExtras />}
+            </>
           )}
-          {track === "devops" && <LinuxExtras />}
         </>
       )}
     </div>
@@ -392,7 +369,9 @@ function Work({
             {ops && (
               <>
                 <h2>Цель занятия</h2>
-                <p>{ops.goal}</p>
+                <p>
+                  <Inline text={ops.goal} />
+                </p>
               </>
             )}
             <h2>Теория</h2>
@@ -401,16 +380,21 @@ function Work({
                 <strong>Что пригодится</strong>
                 <ul>
                   {work.prerequisites.map((p) => (
-                    <li key={p}>{p}</li>
+                    <li key={p}>
+                      <Inline text={p} />
+                    </li>
                   ))}
                 </ul>
               </div>
             )}
-            <p className="preserve">{work.theory}</p>
+            <Explanation text={work.theory} language={work.example.language} />
             {ops && (
               <>
                 <h3>Как это применяют в команде</h3>
-                <p className="preserve">{ops.workplace}</p>
+                <Explanation
+                  text={ops.workplace}
+                  language={work.example.language}
+                />
                 <Reference url={work.source.locator} />
               </>
             )}
@@ -441,7 +425,9 @@ function Work({
                     <h3>Как читать команды</h3>
                     <ul>
                       {ops.commands.map((c) => (
-                        <li key={c}>{c}</li>
+                        <li key={c}>
+                          <Inline text={c} />
+                        </li>
                       ))}
                     </ul>
                   </>
@@ -449,11 +435,16 @@ function Work({
               </section>
               <section className="stack panel">
                 <h2>Практика</h2>
-                <p className="preserve">{work.task}</p>
+                <Explanation
+                  text={work.task}
+                  language={work.example.language}
+                />
                 {count > 0 && (
                   <ol aria-live="polite">
                     {work.hints.slice(0, count).map((h) => (
-                      <li key={h}>{h}</li>
+                      <li key={h}>
+                        <Inline text={h} />
+                      </li>
                     ))}
                   </ol>
                 )}
@@ -487,7 +478,9 @@ function Work({
                   <details className={css.prep}>
                     <summary>Дополнительная практика</summary>
                     <div className="stack">
-                      <p>{work.extra.prompt}</p>
+                      <p>
+                        <Inline text={work.extra.prompt} />
+                      </p>
                       <Reference url={work.extra.reference} />
                     </div>
                   </details>
@@ -499,7 +492,9 @@ function Work({
                     <h2>Типичные ошибки и диагностика</h2>
                     <ul>
                       {ops.diagnostics.map((t) => (
-                        <li key={t}>{t}</li>
+                        <li key={t}>
+                          <Inline text={t} />
+                        </li>
                       ))}
                     </ul>
                   </>
@@ -507,13 +502,18 @@ function Work({
                 <h2>{ops ? "Контрольные вопросы" : "Вопросы для защиты"}</h2>
                 <ol>
                   {work.questions.map((q) => (
-                    <li key={q}>{q}</li>
+                    <li key={q}>
+                      <Inline text={q} />
+                    </li>
                   ))}
                 </ol>
                 {ops && (
                   <>
                     <h3>Краткий конспект</h3>
-                    <p className="preserve">{ops.summary}</p>
+                    <Explanation
+                      text={ops.summary}
+                      language={work.example.language}
+                    />
                   </>
                 )}
               </section>
@@ -546,7 +546,7 @@ function Work({
                     );
                   }}
                 />
-                {c}
+                <Inline text={c} />
               </label>
             ))}
             <label>

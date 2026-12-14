@@ -128,3 +128,51 @@
     display: none;
   }
 }
+.root :global(.codebox) {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid #35435d;
+}
+.root :global(.codebox) > div {
+  padding: 0.72rem 1rem;
+  background: #161f33;
+  font:
+    600 0.88rem/1.5 ui-monospace,
+    monospace;
+  border-bottom: 1px solid #35435d;
+}
+.root :global(.codebox) strong::before {
+  content: ">_";
+  color: #78dfef;
+  margin-right: 0.65rem;
+}
+.root :global(.codebox) pre {
+  margin: 0;
+  padding: 1.15rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+.root :global(.codebox) small:not(:empty) {
+  display: block;
+  padding: 0 1rem 1rem;
+  color: #c0d0e7;
+}
+.root :global(.codebox) pre:focus-visible {
+  outline-offset: -4px;
+}
+.root :global(.answers) {
+  max-width: 76ch;
+}
+.root :global(.answers) legend {
+  font-size: 1.07rem;
+  line-height: 1.75;
+}
+.root :global(.answers) label,
+.notebook label {
+  line-height: 1.7;
+}
+.root :global(.answers) label {
+  gap: 0.6rem;
+}

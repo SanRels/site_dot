@@ -1,0 +1,223 @@
+.map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1rem, 1.3vw, 1.45rem);
+}
+.hero,
+.overview,
+.legend,
+.phase header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.hero,
+.overview {
+  justify-content: space-between;
+}
+.map .hero h1 {
+  font-size: clamp(1.6rem, 2.1vw, 2.45rem);
+  text-wrap: balance;
+}
+.hero p,
+.phase p,
+.note,
+.legend span {
+  color: var(--muted);
+}
+.hero p {
+  margin-top: 0.65rem;
+  max-width: 76ch;
+}
+.hero .start {
+  flex-shrink: 0;
+  min-height: 3rem;
+  padding-inline: 1.35rem;
+  box-shadow: 0 6px 26px color-mix(in srgb, var(--tone) 12%, transparent);
+}
+.legend {
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.legend svg {
+  color: var(--tone);
+}
+.legend span {
+  font-size: 0.875rem;
+}
+.legend span:first-of-type {
+  border-left: 1px solid var(--line);
+  padding-left: 0.9rem;
+}
+.overview {
+  flex-wrap: wrap;
+}
+.overview > details:not([open]) {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.overview > details:not([open]) > summary {
+  font-size: 0.94rem;
+  padding: 0.7rem 0;
+}
+.overview > details[open] {
+  width: 100%;
+}
+.phases {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+.phase {
+  padding: clamp(1rem, 1.6vw, 1.65rem);
+  min-width: 0;
+  background:
+    linear-gradient(
+      125deg,
+      color-mix(in srgb, var(--tone) 5%, transparent),
+      transparent 42%
+    ),
+    var(--glass);
+  border-radius: 1.35rem;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.phase h2 {
+  font-size: clamp(1.12rem, 1.3vw, 1.45rem);
+  margin-top: 0.22rem;
+}
+.phase header {
+  gap: 0.9rem;
+}
+.phase header small {
+  color: var(--tone);
+  font-size: 0.74rem;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 780;
+}
+.glyph {
+  width: 3.05rem;
+  height: 3.05rem;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 1rem;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tone) 19%, var(--surface));
+}
+.phase p {
+  font-size: 0.94rem;
+  margin: 0.9rem 0;
+}
+.phase ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.phase li {
+  margin: 0;
+  position: relative;
+}
+.phase li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 2.55rem;
+  top: 50%;
+  height: 100%;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+.phase a {
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  line-height: 1.4;
+  gap: 0.8rem;
+  padding: 0.63rem 0.32rem;
+  border-radius: 0.72rem;
+  font-weight: 625;
+  font-size: 0.95rem;
+  min-height: 3.25rem;
+}
+.phase a:hover,
+.phase a[data-last="true"] {
+  background: var(--raised);
+}
+.phase a small {
+  display: block;
+  padding-top: 0.12rem;
+  color: var(--tone);
+  font-size: 0.77rem;
+}
+.phase a svg {
+  color: var(--muted);
+}
+.phase a:hover svg {
+  color: var(--tone);
+}
+.tag {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  min-width: 4.5rem;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tone) 25%, var(--surface));
+  border-radius: 0.6rem;
+  font-weight: 770;
+  font-size: 0.8rem;
+  padding: 0.36rem 0.45rem;
+}
+.tag[data-self="true"] {
+  --tone: var(--purple);
+}
+.note {
+  font-size: 0.89rem;
+}
+@media (min-width: 1440px) {
+  .phases[data-columns="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1020px) {
+  .hero {
+    flex-direction: column;
+    align-items: start;
+  }
+  .phases {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 540px) {
+  .phase a {
+    padding-inline: 0;
+    gap: 0.6rem;
+  }
+  .phase li:not(:last-child)::after {
+    left: 2.25rem;
+  }
+  .legend {
+    gap: 0.45rem;
+  }
+  .legend span:first-of-type {
+    border: none;
+    padding-left: 0;
+  }
+  .legend strong {
+    flex: 1 0 75%;
+  }
+  .phase a svg {
+    display: none;
+  }
+  .phase a {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}

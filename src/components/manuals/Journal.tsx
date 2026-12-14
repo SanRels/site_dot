@@ -9,6 +9,7 @@ import { itSelfCheckpoints } from "@/content/manuals/it-self-checkpoints";
 import { checkpoints } from "@/content/manuals/checkpoints";
 import type { ManualWork } from "@/content/manuals/types";
 import { useDraft, SaveStatus } from "../studio/Draft";
+import { Inline } from "./Notation";
 import css from "./manuals.module.css";
 
 type Journal = {
@@ -237,7 +238,9 @@ export function Knowledge({
     <section className="panel stack">
       <h2>Проверка знаний</h2>
       <fieldset className="answers">
-        <legend>{quiz.question}</legend>
+        <legend>
+          <Inline text={quiz.question} />
+        </legend>
         {quiz.options.map((o, i) => (
           <label key={o}>
             <input
@@ -249,7 +252,7 @@ export function Knowledge({
                 test(false);
               }}
             />
-            {o}
+            <Inline text={o} />
           </label>
         ))}
       </fieldset>
@@ -266,7 +269,7 @@ export function Knowledge({
       </button>
       <p aria-live="polite">
         {checked && (passed ? "Верно! " : "Пока неверно. ")}
-        {checked && quiz.feedback}
+        {checked && <Inline text={quiz.feedback} />}
       </p>
       {!!attempts.length && (
         <small>

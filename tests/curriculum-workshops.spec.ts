@@ -34,6 +34,12 @@ test("Сводка и независимые черновики сквозног
     await workshop.getByRole("button", { name: "summary.json" }).click();
   }
   await open();
+  await workshop
+    .getByText("Запустить эталон для сверки", { exact: true })
+    .click();
+  await expect(
+    workshop.getByText("node examples/capstone/main.mjs demo", { exact: true }),
+  ).toBeVisible();
   const file = workshop.getByLabel("Файл проекта: summary.json");
   await file.fill("[]");
   const check = workshop.getByRole("button", { name: "Сверить сводку" });

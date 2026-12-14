@@ -1,0 +1,157 @@
+:root {
+  color-scheme: dark;
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+  background: #0e1020;
+  color: #f2f4ff;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 18% -20%, #272c52, transparent 58%);
+}
+main {
+  max-width: 990px;
+  padding: clamp(24px, 6vw, 88px) clamp(16px, 4vw, 48px);
+  margin: auto;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  line-height: 1.1;
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  letter-spacing: -0.045em;
+}
+h2,
+caption {
+  font-weight: 650;
+  font-size: 1.15rem;
+  text-align: left;
+  margin-bottom: 20px;
+}
+.title,
+.legend,
+.scale {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.title {
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+button {
+  background: #bcacff;
+  color: #13172c;
+  border: none;
+  border-radius: 14px;
+  font: inherit;
+  font-weight: 650;
+  padding: 11px 21px;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+a {
+  color: #a6deff;
+  text-underline-offset: 4px;
+}
+:focus-visible {
+  outline: 3px solid #63e5ee;
+  outline-offset: 4px;
+}
+p,
+footer,
+.scale,
+thead {
+  color: #bdc7df;
+}
+.eyebrow {
+  color: #c5b8ff;
+  font-weight: 600;
+}
+.eyebrow span,
+footer span {
+  padding: 0 7px;
+  color: #919bc0;
+}
+section {
+  margin: 32px 0 22px;
+  padding: clamp(18px, 4vw, 36px);
+  border-radius: 24px;
+  background: #171b31;
+  box-shadow: 0 14px 40px #090a172e;
+  border: 1px solid #343955;
+}
+.legend {
+  margin: 14px 0 7px;
+  font-variant-numeric: tabular-nums;
+}
+.legend strong {
+  overflow-wrap: anywhere;
+}
+.legend span {
+  white-space: nowrap;
+  color: #73e5d8;
+}
+progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border: none;
+  background: #313957;
+  border-radius: 10px;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: #313957;
+}
+progress::-webkit-progress-value {
+  background: #75dfd4;
+  border-radius: 10px;
+}
+progress::-moz-progress-bar {
+  background: #75dfd4;
+}
+.scale,
+footer {
+  font-size: 0.9rem;
+  margin-top: 12px;
+}
+.scroll {
+  margin: 34px 0 20px;
+  overflow: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+th,
+td {
+  padding: 14px 8px;
+  border-bottom: 1px solid #343955;
+  white-space: nowrap;
+}
+th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+td:last-child {
+  color: #ffca81;
+}
+section p {
+  font-size: 0.92rem;
+}

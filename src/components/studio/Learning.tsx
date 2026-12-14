@@ -520,7 +520,9 @@ function Evidence() {
               .slice(0, 20)
               .reverse()
               .map((a, i) => {
-                const title = lessons.find((x) => x.lesson.id === a.lessonId)?.lesson.title ?? "Урок";
+                const title =
+                  lessons.find((x) => x.lesson.id === a.lessonId)?.lesson
+                    .title ?? "Урок";
                 return (
                   <span
                     key={i}
@@ -749,6 +751,26 @@ function ProjectGuide({ id }: { id: string }) {
       <div id={"guide-" + id} hidden={!open}>
         {open && (
           <div className="stack">
+            {id === "capstone-telemetry" && (
+              <details className="stack">
+                <summary>Запустить эталон для сверки</summary>
+                <p>
+                  В терминале, в корне скачанной папки Dev Academy, запусти
+                  отдельный пример. Нужен компилятор g++ с поддержкой C++17.
+                </p>
+                <div className="codebox">
+                  <pre>
+                    <code>node examples/capstone/main.mjs demo</code>
+                  </pre>
+                </div>
+                <p>
+                  Сервис использует свою базу и печатает локальный адрес.
+                  Измерения обрабатывает C++, а HTTP обслуживает Node.js. Пример
+                  проверяет связку данных, API и интерфейса; контейнеры, прокси
+                  и CI ты собираешь отдельно по плану ниже.
+                </p>
+              </details>
+            )}
             <h3>Перед стартом</h3>
             <div className="row">
               {kit.prerequisites.map((key) => {

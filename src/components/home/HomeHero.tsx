@@ -18,6 +18,7 @@ import {
 import { findWork, workHref } from "@/content/manuals";
 import { tracks } from "@/content/catalog";
 import { useAcademy } from "@/components/studio/Studio";
+import type { SceneQuality } from "./scene-quality";
 import styles from "./HomeHero.module.css";
 
 const LaptopScene = dynamic(() => import("./LaptopScene"), { ssr: false });
@@ -48,6 +49,67 @@ const index = tracks.flatMap((track) =>
 );
 const icons = { cpp: Cpu, frontend: CodeXml, devops: Terminal };
 const names = { cpp: "C++", frontend: "Фронтенд", devops: "DevOps" };
+
+function SceneViewport({
+  active,
+  animate,
+  quality,
+  motion,
+  paused,
+  togglePause,
+}: {
+  active: boolean;
+  animate: boolean;
+  quality: SceneQuality;
+  motion: boolean;
+  paused: boolean;
+  togglePause: () => void;
+}) {
+  const [ready, setReady] = useState(false);
+  const pauseLabel = paused ? "Возобновить анимацию" : "Приостановить анимацию";
+  return (
+    <>
+      <div
+        className={styles.fallback}
+        data-hero-scene="poster"
+        data-ready={ready && active}
+        aria-hidden="true"
+      />
+      <div
+        className={styles.canvas}
+        data-hero-scene="canvas"
+        data-ready={ready && active}
+        aria-hidden="true"
+      >
+        {active && (
+          <SceneBoundary onError={() => setReady(false)}>
+            <LaptopScene
+              quality={quality}
+              animate={animate}
+              onReady={() => setReady(true)}
+              onLost={() => setReady(false)}
+            />
+          </SceneBoundary>
+        )}
+      </div>
+      {ready && active && motion && (
+        <button
+          className={styles.pause}
+          type="button"
+          onClick={togglePause}
+          aria-label={pauseLabel}
+          title={pauseLabel}
+        >
+          {paused ? (
+            <Play aria-hidden size={16} />
+          ) : (
+            <Pause aria-hidden size={16} />
+          )}
+        </button>
+      )}
+    </>
+  );
+}
 
 export default function HomeHero() {
   const {
@@ -93,7 +155,6 @@ export default function HomeHero() {
   const [capable, setCapable] = useState(false);
   const [visible, setVisible] = useState(true);
   const [reduced, setReduced] = useState(false);
-  const [ready, setReady] = useState(false);
   const visual = useRef<HTMLDivElement>(null);
   const quality =
     settings.graphics === "high" || settings.graphics === "low"
@@ -102,7 +163,6 @@ export default function HomeHero() {
   const staticScene = settings.graphics === "static";
   const paused = settings.scenePaused === true;
   const motion = !reduced && !settings.still;
-  const pauseLabel = paused ? "Возобновить анимацию" : "Приостановить анимацию";
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => setReduced(query.matches);
@@ -110,7 +170,9 @@ export default function HomeHero() {
       sync();
       if (!loaded || staticScene) return;
       const canvas = document.createElement("canvas");
-      const context = canvas.getContext("webgl2");
+      const context = canvas.getContext("webgl2", {
+        powerPreference: "low-power",
+      });
       setCapable(Boolean(context));
       context?.getExtension("WEBGL_lose_context")?.loseContext();
     });
@@ -163,42 +225,15 @@ export default function HomeHero() {
         </div>
       </div>
       <div ref={visual} className={styles.visual}>
-        <div
-          className={styles.fallback}
-          data-ready={ready && !staticScene}
-          aria-hidden="true"
+        <SceneViewport
+          key={staticScene ? "static" : "live"}
+          active={loaded && capable && !staticScene}
+          animate={visible && !paused && motion}
+          quality={quality}
+          motion={motion}
+          paused={paused}
+          togglePause={() => void setPrefs({ scenePaused: !paused })}
         />
-        <div
-          className={styles.canvas}
-          data-ready={ready && !staticScene}
-          aria-hidden="true"
-        >
-          {loaded && capable && !staticScene && (
-            <SceneBoundary onError={() => setReady(false)}>
-              <LaptopScene
-                quality={quality}
-                animate={visible && !paused && motion}
-                onReady={() => setReady(true)}
-                onLost={() => setReady(false)}
-              />
-            </SceneBoundary>
-          )}
-        </div>
-        {ready && motion && !staticScene && (
-          <button
-            className={styles.pause}
-            type="button"
-            onClick={() => void setPrefs({ scenePaused: !paused })}
-            aria-label={pauseLabel}
-            title={pauseLabel}
-          >
-            {paused ? (
-              <Play aria-hidden size={16} />
-            ) : (
-              <Pause aria-hidden size={16} />
-            )}
-          </button>
-        )}
       </div>
       <div className={styles.widgets} aria-busy={!loaded}>
         <Link className={styles.widget} href={nextHref}>

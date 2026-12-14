@@ -21,13 +21,13 @@ import {
   keys,
   studioLight,
 } from "./materials";
+import { sceneDpr, type SceneQuality } from "./scene-quality";
 
-type Quality = "auto" | "low" | "high";
 type Props = {
   animate: boolean;
   onReady: () => void;
   onLost: () => void;
-  quality?: Quality;
+  quality?: SceneQuality;
 };
 const PI = Math.PI;
 const tiles: [string, string, number, number, number, number][] = [
@@ -372,22 +372,37 @@ function configureCamera(
 }
 
 function CameraAndPacing({ animate, quality, onReady, onLost }: Props) {
-  const { gl, camera, size, invalidate } = useThree();
+  const { gl, camera, size, invalidate, setDpr } = useThree();
   const firstFrame = useRef(false);
   const lost = useRef(false);
+  const readyFrame = useRef(0);
   const callbacks = useRef({ onReady, onLost });
   useLayoutEffect(() => {
     callbacks.current = { onReady, onLost };
   }, [onReady, onLost]);
   useLayoutEffect(() => {
-    if (!(camera instanceof PerspectiveCamera)) return;
+    if (
+      !(camera instanceof PerspectiveCamera) ||
+      size.width <= 0 ||
+      size.height <= 0
+    )
+      return;
     configureCamera(camera, size.width, size.height);
+    const dpr = sceneDpr(
+      quality ?? "auto",
+      size.width,
+      size.height,
+      window.devicePixelRatio,
+    );
+    if (Math.abs(gl.getPixelRatio() - dpr) > 0.01) setDpr(dpr);
     invalidate();
-  }, [camera, size, invalidate]);
+  }, [camera, size, invalidate, gl, quality, setDpr]);
 
   useEffect(() => {
     const canvas = gl.domElement;
-    const onLoss = () => {
+    const onLoss = (event: Event) => {
+      event.preventDefault();
+      cancelAnimationFrame(readyFrame.current);
       firstFrame.current = false;
       lost.current = true;
       callbacks.current.onLost();
@@ -399,6 +414,7 @@ function CameraAndPacing({ animate, quality, onReady, onLost }: Props) {
     canvas.addEventListener("webglcontextlost", onLoss);
     canvas.addEventListener("webglcontextrestored", restore);
     return () => {
+      cancelAnimationFrame(readyFrame.current);
       canvas.removeEventListener("webglcontextlost", onLoss);
       canvas.removeEventListener("webglcontextrestored", restore);
     };
@@ -422,7 +438,7 @@ function CameraAndPacing({ animate, quality, onReady, onLost }: Props) {
   useFrame(() => {
     if (firstFrame.current || lost.current) return;
     firstFrame.current = true;
-    requestAnimationFrame(() => {
+    readyFrame.current = requestAnimationFrame(() => {
       if (!lost.current) callbacks.current.onReady();
     });
   });
@@ -430,10 +446,9 @@ function CameraAndPacing({ animate, quality, onReady, onLost }: Props) {
 }
 
 export default function LaptopScene({ quality = "auto", ...props }: Props) {
-  const dpr = quality === "low" ? 1 : quality === "high" ? 2 : 1.5;
   return (
     <Canvas
-      dpr={[1, dpr]}
+      dpr={1}
       frameloop="demand"
       camera={{ position: [0, 3.45, 11], near: 1, far: 30 }}
       gl={{ alpha: true, antialias: true }}

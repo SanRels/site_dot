@@ -9,7 +9,7 @@ async function open(page: Page, route: string, title: string) {
   const pane = page
     .locator("main details")
     .filter({ has: page.locator("summary").filter({ hasText: title }) });
-  await pane.locator("summary").click();
+  await pane.locator(":scope > summary").click();
   await expect(pane).toHaveAttribute("open", "");
   return pane;
 }

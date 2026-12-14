@@ -83,7 +83,10 @@ test("Заметки: оформление выделения сохраняет
   const { note } = await created.json();
   try {
     await page.goto("/notes?id=" + encodeURIComponent(note.id));
-    const input = page.getByLabel("Текст заметки", { exact: true });
+    const input = page.getByRole("textbox", {
+      name: "Текст заметки",
+      exact: true,
+    });
     await expect(input).toHaveValue("Фрагмент");
     await input.selectText();
     await page.getByRole("button", { name: "Полужирный", exact: true }).click();
@@ -147,7 +150,10 @@ test("Заметки: выбор той же записи и переключе�
   });
   try {
     await page.goto("/notes?id=" + id);
-    const input = page.getByLabel("Текст заметки", { exact: true });
+    const input = page.getByRole("textbox", {
+      name: "Текст заметки",
+      exact: true,
+    });
     const active = page.getByRole("button", { name: marker, exact: true });
     await expect(input).toHaveValue("Исходный текст");
     await input.fill("Абзац в редакторе");

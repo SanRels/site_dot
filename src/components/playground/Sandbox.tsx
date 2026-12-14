@@ -1,12 +1,22 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Braces, Cpu, Terminal } from "lucide-react";
 import Editor from "./Editor";
+import DevOpsLab from "./DevOpsLab";
+import CppLab from "./CppLab";
+import { useAcademy } from "@/components/studio/Studio";
+import {
+  exercises,
+  getExercise,
+  evaluateExercise,
+  type ExerciseId,
+} from "./exercises";
 import {
   type Files,
   type Log,
   checkMarkup,
   makePreview,
+  previewToken,
   readLog,
   starter,
 } from "./preview";
@@ -40,6 +50,11 @@ type Runtime = {
 };
 
 export default function Sandbox() {
+  const { setPrefs } = useAcademy();
+  const [exercise, setExercise] = useState<ExerciseId | null>(null);
+  const [hint, setHint] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const [report, setReport] = useState<string[] | null>(null);
   const [mode, setMode] = useState<Mode>("frontend");
   const [file, setFile] = useState<keyof Files>("index.html");
   const [files, setFiles] = useState<Files>(starter);
@@ -51,6 +66,7 @@ export default function Sandbox() {
   const [logs, setLogs] = useState<Log[]>([]);
   const [issues, setIssues] = useState<string[] | null>(null);
   const [run, setRun] = useState(false);
+  const [split, setSplit] = useState(50);
   const [width, setWidth] = useState(0);
   const [full, setFull] = useState(false);
   const [runtime, setRuntime] = useState<Runtime | null>(null);
@@ -60,20 +76,25 @@ export default function Sandbox() {
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const limiter = useRef({ since: 0, count: 0 });
   const render = (docs: Files, execution: boolean) =>
-    makePreview(docs, crypto.randomUUID().replaceAll("-", ""), execution);
+    makePreview(docs, previewToken(), execution);
   useEffect(() => {
     const restore = setTimeout(() => {
+      const params = new URLSearchParams(location.search);
+      const lab = getExercise(params.get("exercise"));
+      setExercise(lab);
+      if (lab) setFiles(exercises[lab].files);
       try {
         const o = JSON.parse(
           localStorage.getItem("dev-academy.sandbox.v1") || "null",
         );
         if (o && typeof o === "object") {
-          if (o.files && keys.every((k) => typeof o.files[k] === "string"))
+          const drafts = lab ? o.labs?.[lab] : o.files;
+          if (drafts && keys.every((k) => typeof drafts[k] === "string"))
             setFiles(
-              Object.fromEntries(
-                keys.map((k) => [k, cap(o.files[k])]),
-              ) as Files,
+              Object.fromEntries(keys.map((k) => [k, cap(drafts[k])])) as Files,
             );
+          if (Number.isFinite(o.split) && o.split >= 30 && o.split <= 70)
+            setSplit(o.split);
           if (typeof o.source === "string") setSource(cap(o.source));
           if (typeof o.stdin === "string") setStdin(o.stdin.slice(0, 8192));
           if (typeof o.devops === "string") setDevops(cap(o.devops));
@@ -81,7 +102,11 @@ export default function Sandbox() {
       } catch {
         /* Tampered or unavailable storage must not block editing. */
       }
-      const requested = new URLSearchParams(location.search).get("track");
+      const requested = lab
+        ? "frontend"
+        : ["sum-pair", "count-positive"].includes(params.get("exercise") ?? "")
+          ? "cpp"
+          : params.get("track");
       if (
         requested === "cpp" ||
         requested === "frontend" ||
@@ -111,16 +136,22 @@ export default function Sandbox() {
     if (!loaded) return;
     const id = setTimeout(() => {
       try {
+        const previous =
+          JSON.parse(localStorage.getItem("dev-academy.sandbox.v1") || "{}") ||
+          {};
+        const draft = exercise
+          ? { ...previous, labs: { ...previous.labs, [exercise]: files } }
+          : { ...previous, files };
         localStorage.setItem(
           "dev-academy.sandbox.v1",
-          JSON.stringify({ files, source, stdin, devops }),
+          JSON.stringify({ ...draft, source, stdin, devops, split }),
         );
       } catch {
         /* Storage is optional. */
       }
     }, 160);
     return () => clearTimeout(id);
-  }, [files, source, stdin, devops, loaded]);
+  }, [files, source, stdin, devops, loaded, exercise, split]);
   useEffect(() => {
     if (!loaded || mode !== "frontend") return;
     const id = setTimeout(() => {
@@ -215,12 +246,99 @@ export default function Sandbox() {
       >
         {mode === "frontend" ? (
           <>
+            {exercise && (
+              <div className={css.panel}>
+                <h2>{exercises[exercise].title}</h2>
+                <ol>
+                  {exercises[exercise].objectives.map((o) => (
+                    <li key={o}>{o}</li>
+                  ))}
+                </ol>
+                <div className={css.actions}>
+                  <button
+                    type="button"
+                    disabled={checking}
+                    onClick={async () => {
+                      setChecking(true);
+                      try {
+                        const found = await evaluateExercise(exercise, files);
+                        setReport(found);
+                        if (!found.length) {
+                          try {
+                            await setPrefs({ ["lab_" + exercise]: true });
+                          } catch {
+                            /* Local verdict remains available. */
+                          }
+                        }
+                      } catch {
+                        setReport([
+                          "Проверка не завершилась. Попробуй ещё раз.",
+                        ]);
+                      } finally {
+                        setChecking(false);
+                      }
+                    }}
+                  >
+                    {checking ? "Проверяю…" : "Проверить упражнение"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={hint >= exercises[exercise].hints.length}
+                    onClick={() => setHint((x) => x + 1)}
+                  >
+                    Следующая подсказка
+                  </button>
+                </div>
+                {hint > 0 && (
+                  <ol>
+                    {exercises[exercise].hints.slice(0, hint).map((h) => (
+                      <li key={h}>{h}</li>
+                    ))}
+                  </ol>
+                )}
+                <div aria-live="polite">
+                  {report &&
+                    (report.length ? (
+                      <ul>
+                        {report.map((r) => (
+                          <li key={r}>{r}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>Все локальные проверки пройдены.</p>
+                    ))}
+                </div>
+                <p className={css.muted}>
+                  Это проверка в браузере, а не скрытая серверная оценка.
+                </p>
+              </div>
+            )}
             <p className={css.muted}>
               HTML и CSS обновляются автоматически. Произвольный JavaScript
               выключен. Для своего кода доступен отдельный режим доверенного
               запуска, без гарантии сетевой или процессорной изоляции.
             </p>
-            <div className={css.grid}>
+            <label className={css.split}>
+              Ширина панели редактора{" "}
+              <input
+                type="range"
+                min={30}
+                max={70}
+                step={5}
+                value={split}
+                onChange={(e) => setSplit(Number(e.target.value))}
+              />{" "}
+              <output>{split}%</output>
+            </label>
+            <div
+              className={css.grid}
+              style={
+                {
+                  ["--editor-share"]: split + "fr",
+                  ["--preview-share"]: 100 - split + "fr",
+                } as CSSProperties
+              }
+            >
               <div className={css.panel}>
                 <div className={css.actions}>
                   {keys.map((k) => (
@@ -241,6 +359,7 @@ export default function Sandbox() {
                   onChange={(v) => {
                     if (run) stop();
                     setIssues(null);
+                    setReport(null);
                     setFiles((o) => ({ ...o, [file]: cap(v) }));
                   }}
                 />
@@ -282,7 +401,11 @@ export default function Sandbox() {
                       ) {
                         stop();
                         setIssues(null);
-                        setFiles(starter);
+                        setFiles(
+                          exercise ? exercises[exercise].files : starter,
+                        );
+                        setReport(null);
+                        setHint(0);
                       }
                     }}
                   >
@@ -356,6 +479,11 @@ export default function Sandbox() {
           </>
         ) : mode === "cpp" ? (
           <>
+            <CppLab
+              source={source}
+              loadStarter={setSource}
+              runnerReady={!!runtime?.available}
+            />
             <p className={css.muted}>
               {runtime === null
                 ? "Проверяю доступность исполнителя…"
@@ -421,8 +549,8 @@ export default function Sandbox() {
         ) : (
           <>
             <p className={css.muted}>
-              Черновик команд DevOps. Изолированная Linux‑лаборатория
-              недоступна: команды не выполняются, результаты не имитируются.
+              Черновик команд DevOps. Написанные здесь команды не исполняются
+              автоматически.
             </p>
             <div className={css.panel}>
               <Editor
@@ -432,6 +560,7 @@ export default function Sandbox() {
                 onChange={(v) => setDevops(cap(v))}
               />
             </div>
+            <DevOpsLab />
           </>
         )}
       </div>

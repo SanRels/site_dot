@@ -64,6 +64,21 @@ export async function runtimeStatus() {
   return { available: true as const, image };
 }
 
+function containerArgs(name: string, image: string, script: string, allowExec: boolean) {
+  return [
+        "run", "--rm", "--pull=never", "--name", name,
+        "--network=none", "--pid=private", "--ipc=private", "--uts=private",
+        "--cap-drop=ALL", "--security-opt=no-new-privileges",
+        "--user=65534:65534", "--read-only", "--read-only-tmpfs=false",
+        `--tmpfs=/work:rw,${allowExec ? "exec" : "noexec"},nosuid,nodev,size=24m,mode=1777`,
+        "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777",
+        "--memory=256m", "--memory-swap=256m", "--cpus=1", "--pids-limit=32",
+        "--ulimit=nofile=64:64", "--ulimit=fsize=10485760:10485760",
+        "--workdir=/work", "--http-proxy=false", "--log-driver=none",
+        "--entrypoint=/bin/sh", "-i", image, "-c", script,
+      ];
+}
+
 export async function runCpp(source: string, stdin: string, action: "compile" | "run") {
   if (busy) return { available: false as const, reason: "Среда занята. Повторите после завершения запуска." };
   busy = true;
@@ -80,22 +95,62 @@ export async function runCpp(source: string, stdin: string, action: "compile" | 
         "if ! timeout -k 1s 9s g++ -std=c++20 -Wall -Wextra -pedantic /work/main.cpp -o /work/program; then exit 90; fi",
         ...(action === "run" ? ["exec timeout -k 1s 3s /work/program </work/stdin"] : []),
       ].join("\n");
-      result = await processRun([
-        "run", "--rm", "--pull=never", "--name", name,
-        "--network=none", "--pid=private", "--ipc=private", "--uts=private",
-        "--cap-drop=ALL", "--security-opt=no-new-privileges",
-        "--user=65534:65534", "--read-only", "--read-only-tmpfs=false",
-        "--tmpfs=/work:rw,exec,nosuid,nodev,size=24m,mode=1777",
-        "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777",
-        "--memory=256m", "--memory-swap=256m", "--cpus=1", "--pids-limit=32",
-        "--ulimit=nofile=64:64", "--ulimit=fsize=10485760:10485760",
-        "--workdir=/work", "--http-proxy=false", "--log-driver=none",
-        "--entrypoint=/bin/sh", "-i", status.image, "-c", script,
-      ], Buffer.from(source).toString("base64") + "\n" + stdin, 15_000);
+      result = await processRun(containerArgs(name, status.image, script, true), Buffer.from(source).toString("base64") + "\n" + stdin, 15_000);
     } finally {
       await processRun(["rm", "--force", "--ignore", name], "", 2500);
     }
     const phase = result.exitCode === 90 ? "compile" : action;
     return { available: true as const, ...result, phase, timedOut: result.timedOut || result.exitCode === 124 };
+  } finally { busy = false; }
+}
+
+
+const commands = {
+  ls: "ls -1",
+  "cat service.log": "cat service.log",
+  "grep ERROR service.log": "grep ' ERROR ' service.log",
+  "sort incidents.txt": "sort incidents.txt",
+  "write report": "grep ' ERROR ' service.log | sort > report.txt",
+  "cat report.txt": "cat report.txt",
+  check: "cmp -s report.txt .expected.txt && printf '%s\\n' 'Отчёт прошёл проверку.' || printf '%s\\n' 'Отчёт ещё не готов.'",
+} as const;
+
+export type LabCommand = keyof typeof commands;
+export const labCommands = Object.freeze(Object.keys(commands) as LabCommand[]);
+
+export function validLabCommands(value: unknown): value is LabCommand[] {
+  return Array.isArray(value) && value.length > 0 && value.length <= 20 &&
+    value.every((part) => typeof part === "string" && Object.hasOwn(commands, part));
+}
+
+export function labScript(history: readonly LabCommand[], marker: string) {
+  return [
+    "set -eu",
+    "umask 077; export LC_ALL=C",
+    "printf '%s\\n' '09:01 INFO service started' '09:03 ERROR config unavailable' '09:02 ERROR queue full' '09:04 INFO retry scheduled' > service.log",
+    "printf '%s\\n' 'queue full' 'config unavailable' > incidents.txt",
+    "printf '%s\\n' '09:02 ERROR queue full' '09:03 ERROR config unavailable' > .expected.txt",
+    ...history.flatMap((name) => [`printf '%s\\n' '$ ${name}'`, commands[name] + " || true"]),
+    ...(history.at(-1) === "check" ? [`if cmp -s report.txt .expected.txt; then printf '%s\\n' '${marker}'; fi`] : []),
+  ].join("\n");
+}
+
+export async function runDevOps(history: readonly LabCommand[]) {
+  if (!validLabCommands(history)) return { available: false as const, reason: "В лаборатории разрешены только перечисленные команды." };
+  if (busy) return { available: false as const, reason: "Среда занята. Повторите после завершения запуска." };
+  busy = true;
+  try {
+    const status = await runtimeStatus();
+    if (!status.available) return status;
+    const name = "dev-academy-lab-" + randomUUID();
+    const marker = "ACADEMY_COMPLETED_" + randomUUID();
+    let result: ProcessResult;
+    try {
+      result = await processRun(containerArgs(name, status.image, labScript(history, marker), false), "", 8_000);
+    } finally {
+      await processRun(["rm", "--force", "--ignore", name], "", 2500);
+    }
+    const completed = result.exitCode === 0 && result.stdout.split("\n").includes(marker);
+    return { available: true as const, ...result, stdout: result.stdout.split("\n").filter((line) => line !== marker).join("\n"), phase: "lab" as const, completed };
   } finally { busy = false; }
 }

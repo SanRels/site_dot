@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import styles from "./visual.module.css";
+import Experiments from "./Experiments";
 
 type Track = "cpp" | "frontend" | "devops";
 type Step = { title: string; caption: string; nodes: [string, string, string] };
@@ -29,7 +30,7 @@ export default function VisualLab({ track }: { track: Track }) {
   const [index, setIndex] = useState(0);
   const data = sequences[track];
   const step = data.steps[index];
-  return <section className={styles.card} aria-label={data.title}>
+  return <><section className={styles.card} aria-label={data.title}>
     <header><span>Интерактивная модель</span><h2>{data.title}</h2><p>{data.intro}</p></header>
     <div aria-live="polite" aria-atomic="true">
       <ol className={styles.nodes}>{step.nodes.map((node) => <li key={node}>{node}</li>)}</ol>
@@ -41,5 +42,5 @@ export default function VisualLab({ track }: { track: Track }) {
       <span aria-label="Текущий шаг">{index + 1} / {data.steps.length}</span>
       <button type="button" onClick={() => setIndex((n) => Math.min(data.steps.length - 1, n + 1))} disabled={index === data.steps.length - 1}>Далее</button>
     </div>
-  </section>;
+  </section><Experiments track={track}/></>;
 }

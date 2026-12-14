@@ -18,6 +18,7 @@ export function makePreview(
   files: Files,
   nonce: string,
   execute: boolean,
+  measureGrid = false,
 ): string {
   // Parsing into a detached template never activates its resource elements.
   const template = document.createElement("template");
@@ -73,7 +74,16 @@ export function makePreview(
     if(link && !(link.getAttribute('href')||'').startsWith('#')) event.preventDefault();
   }, true);
   </script>`;
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${escapeEnd(files["style.css"], "style")}</style>${consoleBridge}</head><body>${template.innerHTML}${js}</body></html>`;
+  const probe =
+    measureGrid && !execute
+      ? `<script nonce="${nonce}">{
+    const g=document.querySelector('.grid');
+    const children=g ? Array.from(g.children).filter(el=>el.tagName==='ARTICLE') : [];
+    const boxes=children.filter(el=>getComputedStyle(el).visibility==='visible').map(el=>el.getBoundingClientRect()).filter(box=>box.width>=20&&box.height>=16&&box.left>=0&&box.right<=innerWidth+1);
+    parent.postMessage({token:'${nonce}',grid:!!g&&getComputedStyle(g).display==='grid',visible:boxes.length,rows:new Set(boxes.map(box=>Math.round(box.top))).size,width:innerWidth},'*');
+  }</script>`
+      : "";
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${escapeEnd(files["style.css"], "style")}</style>${consoleBridge}</head><body>${template.innerHTML}${js}${probe}</body></html>`;
 }
 
 export function readLog(input: unknown): Log | null {
@@ -121,4 +131,10 @@ export function checkMarkup(html: string): string[] {
   if (root.querySelector("img:not([alt])"))
     missing.push("Каждому изображению нужен атрибут alt.");
   return missing;
+}
+
+export function previewToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }

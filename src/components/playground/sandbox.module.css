@@ -65,7 +65,10 @@
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, var(--editor-share, 1fr)) minmax(
+      0,
+      var(--preview-share, 1fr)
+    );
   gap: 1rem;
 }
 .panel {
@@ -137,5 +140,22 @@
 @media (prefers-reduced-motion: reduce) {
   .tabs button {
     transition: none;
+  }
+}
+
+.split {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  color: var(--pg-muted);
+  margin: 0.4rem 0 0.6rem;
+}
+.split input {
+  inline-size: min(12rem, 42%);
+  accent-color: #79e3f7;
+}
+@container (max-width: 800px) {
+  .split {
+    display: none;
   }
 }

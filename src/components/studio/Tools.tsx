@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { projects } from "@/content/catalog";
+import { Notebook } from "./Notebook";
+import { Restore } from "./Restore";
 import { api, reason, useAcademy } from "./Studio";
 import { Heading, lessons, MarkdownText } from "./Learning";
 
-type Note = { id: string; title: string; body: string };
 type Card = {
   id: string;
   front: string;
@@ -14,157 +14,9 @@ type Card = {
   streak: number;
 };
 export function Notes() {
-  const query = useSearchParams();
-  const requested = query.get("id");
-  const source =
-    lessons.find((l) => l.lesson.id === query.get("lesson"))?.lesson ??
-    projects.find((p) => p.id === query.get("project"));
-  const blank = { id: "", title: source?.title ?? "", body: "" };
-  const [notes, list] = useState<Note[]>([]),
-    [note, edit] = useState<Note>(blank),
-    [status, info] = useState(""),
-    [busy, wait] = useState(false),
-    [filter, setFilter] = useState("");
-  useEffect(() => {
-    let stale = false;
-    api<{ notes: Note[] }>("notes")
-      .then(({ notes }) => {
-        if (stale) return;
-        list(notes);
-        const item = notes.find((n) => n.id === requested);
-        if (item) edit(item);
-      })
-      .catch((e) => info(reason(e)));
-    return () => {
-      stale = true;
-    };
-  }, [requested]);
-  async function save() {
-    if (busy || !note.title.trim()) return;
-    wait(true);
-    try {
-      const { note: n } = await api<{ note: Note }>("notes", {
-        ...note,
-        id: note.id || undefined,
-      });
-      list((prev) => [n, ...prev.filter((p) => p.id !== n.id)]);
-      edit(n);
-      info("Сохранено");
-    } catch (e) {
-      info(reason(e));
-    } finally {
-      wait(false);
-    }
-  }
-  async function remove() {
-    if (!confirm("Удалить эту заметку?")) return;
-    wait(true);
-    try {
-      await api("notes?id=" + note.id, undefined, "DELETE");
-      list((prev) => prev.filter((p) => p.id !== note.id));
-      edit(blank);
-      info("Заметка удалена");
-    } catch (e) {
-      info(reason(e));
-    } finally {
-      wait(false);
-    }
-  }
-  function open(n: Note) {
-    if (
-      status === "Не сохранено" &&
-      !confirm("Оставить изменения без сохранения?")
-    )
-      return;
-    edit(n);
-    info("");
-  }
   return (
     <div className="stack">
-      <Heading title="Заметки">
-        Markdown с локальным предпросмотром. Сохрани изменения перед уходом.
-      </Heading>
-      <div className="deskGrid">
-        <aside className="panel stack">
-          <button className="btn" disabled={busy} onClick={() => open(blank)}>
-            Новая заметка
-          </button>
-          <input
-            className="field"
-            placeholder="Поиск по заметкам"
-            aria-label="Поиск по заметкам"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-          {notes
-            .filter((n) =>
-              (n.title + " " + n.body)
-                .toLowerCase()
-                .includes(filter.toLowerCase()),
-            )
-            .map((n) => (
-              <button
-                key={n.id}
-                className="btn"
-                aria-pressed={n.id === note.id}
-                disabled={busy}
-                onClick={() => open(n)}
-              >
-                {n.title}
-              </button>
-            ))}
-        </aside>
-        <div className="stack">
-          <fieldset className="stack" disabled={busy}>
-            <label>
-              Заголовок
-              <input
-                className="field"
-                maxLength={150}
-                value={note.title}
-                onChange={(e) => {
-                  edit({ ...note, title: e.target.value });
-                  info("Не сохранено");
-                }}
-              />
-            </label>
-            <label>
-              Текст заметки
-              <textarea
-                className="field"
-                maxLength={30000}
-                rows={10}
-                value={note.body}
-                onChange={(e) => {
-                  edit({ ...note, body: e.target.value });
-                  info("Не сохранено");
-                }}
-              />
-            </label>
-            <div className="row">
-              <button
-                className="btn primary"
-                disabled={!note.title.trim()}
-                onClick={save}
-              >
-                Сохранить
-              </button>
-              {note.id && (
-                <button className="btn" onClick={remove}>
-                  Удалить
-                </button>
-              )}
-              <span role="status">{status}</span>
-            </div>
-          </fieldset>
-          {note.body && (
-            <div className="panel">
-              <div className="kicker">Предпросмотр</div>
-              <MarkdownText value={note.body} />
-            </div>
-          )}
-        </div>
-      </div>
+      <Notebook />
     </div>
   );
 }
@@ -309,7 +161,6 @@ export function Review() {
 
 export function Settings() {
   const { settings, setPrefs } = useAcademy();
-  const [notice, info] = useState("");
   const choices = [
     {
       key: "theme",
@@ -332,24 +183,6 @@ export function Settings() {
       values: { normal: "Свободная", compact: "Компактная" },
     },
   ];
-  async function restore(file: File) {
-    try {
-      if (file.size > 1048576) throw Error("Размер файла превышает 1 МБ");
-      const payload = JSON.parse(await file.text());
-      const result = await api<{ imported: number; skipped: number }>(
-        "backup",
-        payload,
-      );
-      info(
-        "Заметок добавлено: " +
-          result.imported +
-          ". Пропущено: " +
-          result.skipped,
-      );
-    } catch (e) {
-      info(e instanceof SyntaxError ? "Некорректный файл JSON" : reason(e));
-    }
-  }
   return (
     <div className="stack">
       <Heading title="Настройки">
@@ -382,32 +215,53 @@ export function Settings() {
             Уменьшить движение интерфейса
           </label>
         </section>
-        <section className="panel stack">
-          <h2>Личные данные</h2>
-          <p>
-            Копия содержит заметки, карточки, попытки и настройки. Черновики
-            кода остаются в браузере.
-          </p>
-          <a href="/api/backup" className="btn" download>
-            Скачать копию JSON
-          </a>
-          <h3>Восстановить заметки</h3>
-          <p>
-            Импортирует только отсутствующие заметки из копии до 1 МБ. Остальные
-            данные не изменятся.
-          </p>
-          <input
-            type="file"
-            aria-label="Импортировать заметки из JSON"
-            accept=".json,application/json"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void restore(file);
-              e.target.value = "";
-            }}
-          />
-          <p role="status">{notice}</p>
-        </section>
+        <div className="stack">
+          <section className="panel stack">
+            <h2>Учебная среда</h2>
+            <fieldset className="row">
+              <legend>Шрифт редактора Monaco</legend>
+              {[14, 16, 18].map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  className="btn"
+                  aria-pressed={(settings.editorFont ?? 16) === size}
+                  onClick={() => setPrefs({ editorFont: size })}
+                >
+                  {size} px
+                </button>
+              ))}
+            </fieldset>
+            <fieldset className="row">
+              <legend>Тема редактора</legend>
+              {Object.entries({
+                "vs-dark": "Тёмная",
+                vs: "Светлая",
+                "hc-black": "Контрастная",
+              }).map(([v, title]) => (
+                <button
+                  key={v}
+                  type="button"
+                  className="btn"
+                  aria-pressed={(settings.editorTheme ?? "vs-dark") === v}
+                  onClick={() => setPrefs({ editorTheme: v })}
+                >
+                  {title}
+                </button>
+              ))}
+            </fieldset>
+            <label className="checkline">
+              <input
+                type="checkbox"
+                checked={settings.focus === true}
+                onChange={(e) => setPrefs({ focus: e.target.checked })}
+              />
+              Режим фокуса в уроках и песочнице
+            </label>
+            <p>Клавиша Esc возвращает навигацию. Ctrl + K открывает поиск.</p>
+          </section>
+          <Restore />
+        </div>
       </div>
     </div>
   );

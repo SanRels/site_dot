@@ -1,0 +1,284 @@
+"use client";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { projects } from "@/content/catalog";
+import { api, reason } from "./Studio";
+import { Heading, lessons, MarkdownText } from "./Learning";
+
+type Note = { id: string; title: string; body: string };
+type Target = { id: string; title: string; href: string };
+const sources = () => [
+  ...lessons.map(({ lesson, href }) => ({
+    id: "lesson-" + lesson.id,
+    title: lesson.title,
+    href,
+  })),
+  ...projects.map((project) => ({
+    id: "project-" + project.id,
+    title: project.title,
+    href: "/projects#" + project.id,
+  })),
+];
+
+// Serialize writes per note so a slow response cannot undo a later edit.
+const saving = new Map<string, Promise<Note>>();
+function persist(note: Note) {
+  const send = () => api<{ note: Note }>("notes", note).then((r) => r.note);
+  const previous = saving.get(note.id);
+  const request = previous ? previous.then(send, send) : send();
+  saving.set(note.id, request);
+  const clear = () => {
+    if (saving.get(note.id) === request) saving.delete(note.id);
+  };
+  request.then(clear, clear);
+  return request;
+}
+export function Notebook({ lessonId }: { lessonId?: string }) {
+  const params = useSearchParams();
+  const linked = lessonId
+    ? "lesson-" + lessonId
+    : (params.get("id") ??
+      (params.get("lesson")
+        ? "lesson-" + params.get("lesson")
+        : params.get("project")
+          ? "project-" + params.get("project")
+          : ""));
+  const target = sources().find((s) => s.id === linked);
+  return (
+    <Editor
+      key={linked}
+      embedded={!!lessonId}
+      linked={linked}
+      target={target}
+    />
+  );
+}
+function Editor({
+  embedded,
+  linked,
+  target,
+}: {
+  embedded: boolean;
+  linked: string;
+  target?: Target;
+}) {
+  const [notes, list] = useState<Note[]>([]),
+    [note, edit] = useState<Note>({ id: "", title: "", body: "" });
+  const [ready, setReady] = useState(false),
+    [busy, wait] = useState(false),
+    [filter, setFilter] = useState(""),
+    [status, info] = useState("");
+  const current = useRef<Note | null>(null),
+    timer = useRef<number | undefined>(undefined),
+    revision = useRef(0);
+  const save = useCallback(async () => {
+    clearTimeout(timer.current);
+    const draft = current.current;
+    if (!draft) return true;
+    if (!draft.title.trim()) {
+      info("Введи заголовок, чтобы сохранить заметку.");
+      return false;
+    }
+    const version = revision.current;
+    current.current = null;
+    info("Сохраняем…");
+    try {
+      const saved = await persist(draft);
+      list((old) => [saved, ...old.filter((n) => n.id !== saved.id)]);
+      if (version === revision.current) info("Сохранено");
+      return true;
+    } catch (e) {
+      if (version === revision.current) {
+        current.current = draft;
+        info(reason(e));
+      }
+      return false;
+    }
+  }, []);
+  useEffect(() => {
+    let stale = false;
+    async function load() {
+      await Promise.allSettled([...saving.values()]);
+      const { notes } = await api<{ notes: Note[] }>("notes");
+      if (stale) return;
+      list(notes);
+      edit(
+        notes.find((n) => n.id === linked) ?? {
+          id: target?.id ?? crypto.randomUUID(),
+          title: target?.title ?? "",
+          body: "",
+        },
+      );
+      setReady(true);
+    }
+    load().catch((e) => info(reason(e)));
+    const warn = (e: BeforeUnloadEvent) => {
+      if (current.current || saving.size) {
+        void save();
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      stale = true;
+      window.removeEventListener("beforeunload", warn);
+      void save();
+    };
+  }, [linked, target?.title, target?.id, save]);
+  function update(next: Note) {
+    edit(next);
+    current.current = next;
+    revision.current++;
+    info("Не сохранено");
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void save(), 800);
+  }
+  async function open(next: Note) {
+    if (
+      current.current &&
+      !(await save()) &&
+      !confirm("Заметка не сохранена. Отменить изменения?")
+    )
+      return;
+    current.current = null;
+    revision.current++;
+    edit(next);
+    info("");
+  }
+  async function remove() {
+    if (!confirm("Удалить эту заметку?")) return;
+    clearTimeout(timer.current);
+    wait(true);
+    try {
+      await saving.get(note.id);
+      await api("notes?id=" + note.id, undefined, "DELETE");
+      current.current = null;
+      revision.current++;
+      list((old) => old.filter((n) => n.id !== note.id));
+      edit({ id: crypto.randomUUID(), title: "", body: "" });
+      info("Заметка удалена");
+    } catch (e) {
+      info(reason(e));
+    } finally {
+      wait(false);
+    }
+  }
+  const source = sources().find((s) => s.id === note.id);
+  return (
+    <>
+      {!embedded && (
+        <Heading title="Заметки">
+          Текст в формате Markdown сохраняется автоматически через 0,8 секунды
+          после ввода. Для быстрого сохранения нажми Ctrl + S.
+        </Heading>
+      )}
+      <div className={embedded ? "stack" : "deskGrid"}>
+        {!embedded && (
+          <aside className="panel stack">
+            <button
+              className="btn"
+              disabled={busy || !ready}
+              onClick={() =>
+                open({ id: crypto.randomUUID(), title: "", body: "" })
+              }
+            >
+              Новая заметка
+            </button>
+            <input
+              className="field"
+              placeholder="Поиск по заметкам"
+              aria-label="Поиск по заметкам"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            {notes
+              .filter((n) =>
+                (n.title + " " + n.body)
+                  .toLowerCase()
+                  .includes(filter.toLowerCase()),
+              )
+              .map((n) => (
+                <button
+                  key={n.id}
+                  className="btn"
+                  aria-pressed={n.id === note.id}
+                  disabled={busy}
+                  onClick={() => open(n)}
+                >
+                  {n.title}
+                </button>
+              ))}
+          </aside>
+        )}
+        <div className="stack">
+          {source && !embedded && (
+            <Link className="textlink" href={source.href}>
+              К материалу: {source.title}
+            </Link>
+          )}
+          <fieldset
+            className="stack"
+            disabled={busy || !ready}
+            onKeyDown={(event) => {
+              if ((event.ctrlKey || event.metaKey) && event.code === "KeyS") {
+                event.preventDefault();
+                void save();
+              }
+            }}
+          >
+            <label>
+              Заголовок
+              <input
+                className="field"
+                maxLength={150}
+                value={note.title}
+                onChange={(e) => update({ ...note, title: e.target.value })}
+              />
+            </label>
+            <label>
+              Текст заметки
+              <textarea
+                className="field"
+                maxLength={30000}
+                rows={embedded ? 7 : 12}
+                value={note.body}
+                onChange={(e) => update({ ...note, body: e.target.value })}
+                placeholder="Запиши главное своими словами…"
+              />
+            </label>
+            <div className="row">
+              <button
+                className="btn primary"
+                disabled={!note.title.trim()}
+                onClick={save}
+              >
+                Сохранить
+              </button>
+              {!embedded && notes.some((n) => n.id === note.id) && (
+                <button className="btn" onClick={remove}>
+                  Удалить
+                </button>
+              )}
+              <span role={embedded ? undefined : "status"} aria-live="polite">
+                {status ||
+                  (!ready
+                    ? "Загружаем…"
+                    : embedded
+                      ? "Автосохранение включено"
+                      : "")}
+              </span>
+            </div>
+          </fieldset>
+          {note.body && (
+            <div className="panel">
+              <div className="kicker">Предпросмотр</div>
+              <MarkdownText value={note.body} />
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

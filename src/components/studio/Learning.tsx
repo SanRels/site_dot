@@ -16,6 +16,8 @@ import {
   Copy,
 } from "lucide-react";
 import { tracks, projects, type Lesson, type Track } from "@/content/catalog";
+import { Workspace } from "./Workspace";
+import { PracticeLabs, labs, labHref } from "./PracticeLabs";
 import HomeHero from "@/components/home/HomeHero";
 import VisualLab from "@/components/visuals/VisualLab";
 import { api, reason, useAcademy } from "./Studio";
@@ -230,6 +232,7 @@ function Task({
     <section id="task" className="stack">
       <h2>Самостоятельная работа</h2>
       <p>{ex.prompt}</p>
+      <PracticeLabs lesson={lesson.id} />
       <div className="row">
         <Link className="btn" href={"/sandbox?track=" + track.id}>
           Открыть песочницу <ArrowUpRight size={16} />
@@ -300,11 +303,11 @@ export function LessonView({
       <Link className="textlink" href={"/learn/" + track.id}>
         <ArrowLeft size={17} /> {track.title}
       </Link>
-      <div className="deskGrid">
-        <aside className="panel stack syllabus">
-          <h2>Маршрут</h2>
-          <Road track={track} current={lesson.id} />
-        </aside>
+      <Workspace
+        track={track}
+        lesson={lesson}
+        road={<Road track={track} current={lesson.id} />}
+      >
         <article className="stack article">
           <div className="kicker">
             Урок {index(pos)} / {track.lessons.length}
@@ -366,7 +369,7 @@ export function LessonView({
           )}
           <Task track={track} lesson={lesson} next={track.lessons[pos + 1]} />
         </article>
-      </div>
+      </Workspace>
     </div>
   );
 }
@@ -432,6 +435,8 @@ export function Practice() {
           </button>
         ))}
       </div>
+      <PracticeLabs query={q} status={status} track={filter} />
+      <h2>Задания уроков</h2>
       <div className="panel">
         {!filtered.length && <p>Заданий с такими условиями нет.</p>}
         {filtered.map(({ track, lesson: l, href }) => (
@@ -461,6 +466,80 @@ export function Practice() {
     </div>
   );
 }
+function Evidence() {
+  const { attempts, ready } = useAcademy();
+  const recent = attempts.slice(0, 200);
+  const dates = new Set(
+    recent.map((a) => new Date(a.createdAt).toLocaleDateString("ru-RU")),
+  );
+  const weak = lessons
+    .flatMap(({ lesson, href }) => {
+      const answers = recent.filter((a) => a.lessonId === lesson.id);
+      if (!answers.length || answers[0].correct) return [];
+      return [
+        {
+          title: lesson.title,
+          href,
+          errors: answers.filter((a) => !a.correct).length,
+        },
+      ];
+    })
+    .sort((a, b) => b.errors - a.errors);
+  const correct = recent.filter((a) => a.correct).length;
+  return (
+    <section className="panel stack">
+      <h3>Разбор контрольных вопросов</h3>
+      {!ready ? (
+        <p>Загружаем ответы…</p>
+      ) : !recent.length ? (
+        <p>Ответь хотя бы на один вопрос, чтобы увидеть статистику.</p>
+      ) : (
+        <>
+          <p>
+            Последние {recent.length} попыток · Дней с ответами: {dates.size}
+          </p>
+          <strong>
+            Верных ответов: {correct} из {recent.length} (
+            {Math.round((correct * 100) / recent.length)} %)
+          </strong>
+          <div
+            className="answerHistory"
+            aria-label="Последние 20 ответов, новые справа"
+          >
+            {recent
+              .slice(0, 20)
+              .reverse()
+              .map((a, i) => (
+                <span
+                  key={i}
+                  title={
+                    lessons.find((x) => x.lesson.id === a.lessonId)?.lesson
+                      .title
+                  }
+                  data-pass={a.correct}
+                >
+                  {a.correct ? "✓" : "×"}
+                </span>
+              ))}
+          </div>
+          <h3>На повторение</h3>
+          {!weak.length && (
+            <p>В каждой из недавних тем последний ответ верный.</p>
+          )}
+          {weak.map((item) => (
+            <Link
+              className="textlink"
+              key={item.href}
+              href={item.href + "#task"}
+            >
+              {item.title} · ошибок: {item.errors}
+            </Link>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
 export function Progress() {
   const { attempts, completed, ready } = useAcademy();
   const total = lessons.filter((l) => completed.includes(l.lesson.id)).length;
@@ -472,6 +551,10 @@ export function Progress() {
       </Heading>
       <Continue />
       <Courses />
+      <div className="duo">
+        <Evidence />
+        <PracticeLabs />
+      </div>
       <h2>Последние попытки</h2>
       <div className="panel">
         {ready && !attempts.length && (
@@ -514,6 +597,9 @@ export function Projects() {
             <div className="kicker">{names[p.trackId]}</div>
             <h2>{p.title}</h2>
             <p>{p.goal}</p>
+            {["web-catalog", "cpp-readings", "ops-stack"].includes(p.id) && (
+              <PracticeLabs track={p.trackId} />
+            )}
             {p.milestones.map((m, i) => {
               const key = "p_" + p.id + "_" + i;
               return (
@@ -552,6 +638,12 @@ export function Search() {
       .catch((e) => fail(reason(e)));
   }, []);
   const all = [
+    ...labs.map((l) => ({
+      href: labHref(l),
+      category: "Практика · " + names[l.track],
+      title: l.title,
+      text: l.description,
+    })),
     ...lessons.map(({ track: t, lesson: l, href }) => ({
       href,
       title: l.title,

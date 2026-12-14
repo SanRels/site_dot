@@ -741,3 +741,180 @@ input[type="file"] {
   border-radius: var(--radius);
   padding: clamp(0.65rem, 1.25vw, 1.25rem);
 }
+.workspaceToolbar {
+  gap: 0.45rem;
+}
+.workspaceBody {
+  display: grid;
+  grid-template-columns: minmax(0, var(--panelWidth)) 2rem minmax(0, 1fr);
+  align-items: start;
+  max-width: 110rem;
+}
+.workspaceBody[data-collapsed="true"] {
+  grid-template-columns: minmax(0, 55rem);
+  justify-content: center;
+}
+.workPane {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: clamp(0.85rem, 1.4vw, 1.5rem);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.workPane .unit {
+  font-size: 0.92rem;
+  gap: 0.7rem;
+  padding-block: 1rem;
+}
+.workPane h2 {
+  font-size: 1.28rem;
+}
+.workPane .scratch {
+  gap: 0.7rem;
+}
+.scratch textarea {
+  width: 100%;
+  display: block;
+  font:
+    normal 1rem/1.5 ui-monospace,
+    monospace;
+  resize: vertical;
+}
+.scratch p,
+.labList p {
+  font-size: 0.91rem;
+  color: var(--muted);
+}
+.splitHandle {
+  cursor: col-resize;
+  width: 2rem;
+  height: calc(100dvh - 2rem);
+  position: sticky;
+  top: 1rem;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(
+    to right,
+    transparent 48%,
+    var(--line) 48% 52%,
+    transparent 52%
+  );
+}
+.splitHandle::after {
+  content: "";
+  width: 0.42rem;
+  height: 3.6rem;
+  border-radius: 1rem;
+  background: var(--muted);
+  transition:
+    background 0.18s,
+    transform 0.2s;
+}
+.splitHandle:hover::after,
+.splitHandle:focus-visible::after {
+  background: var(--tone);
+  transform: scaleY(1.25);
+}
+.labLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.95rem;
+  line-height: 1.4;
+}
+.labLink small {
+  display: block;
+  color: var(--tone);
+  margin-top: 0.25rem;
+}
+.labLink svg {
+  flex: none;
+}
+.labLink:hover strong {
+  text-decoration: underline;
+}
+.restoreTable {
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  text-align: left;
+  width: 100%;
+  table-layout: fixed;
+}
+.restoreTable caption {
+  margin-bottom: 0.6rem;
+  font-weight: 700;
+}
+.restoreTable td,
+.restoreTable th {
+  padding: 0.45rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.answerHistory {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.answerHistory span {
+  width: 1.55rem;
+  text-align: center;
+  border-radius: 0.45rem;
+  background: var(--raised);
+  color: var(--amber);
+  font-family: ui-monospace, monospace;
+}
+.answerHistory span[data-pass="true"] {
+  color: var(--good);
+}
+@media (max-width: 1099px) {
+  .workspaceBody {
+    display: flex;
+    flex-direction: column;
+    gap: 1.3rem;
+  }
+  .workspaceBody > * {
+    width: 100%;
+  }
+  .workPane {
+    position: static;
+    max-height: 30rem;
+  }
+  .workPane:has(.road) {
+    order: 2;
+  }
+  .splitHandle {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .workspaceToolbar {
+    gap: 0.25rem;
+  }
+  .workspaceToolbar .btn {
+    font-size: 0.85rem;
+    padding: 0.52rem 0.7rem;
+  }
+  .workspaceToolbar .btn svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio[data-still="false"]
+    :is(.labList, .workPane > .stack, .workPane > .road, .article) {
+    animation: appear 0.24s ease-out both;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0.55;
+    transform: translateY(0.3rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

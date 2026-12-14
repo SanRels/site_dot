@@ -3,16 +3,32 @@ export class InputError extends Error {
   constructor(message: string, status = 400) { super(message); this.status = status; }
 }
 export function local(request: Request) {
-  const host = new URL(request.url).hostname.replace(/^\[|\]$/g, '');
-  if (!['localhost', '127.0.0.1', '::1'].includes(host)) throw new InputError('Доступ разрешён только локально', 403);
-  const target = request.headers.get('host');
-  if (target && !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(target)) throw new InputError('Недопустимый адрес', 403);
-  const origin = request.headers.get('origin');
-  if (origin && new URL(request.url).origin !== origin && `http://${target}` !== origin && `https://${target}` !== origin) {
+  const url = new URL(request.url);
+  const headers = request.headers;
+  const host = headers.get('host')?.toLowerCase();
+  // Next can use the bind address in request.url even when the browser uses localhost.
+  // Check both addresses, but match Origin only against the browser-facing Host.
+  const target = host?.match(/^(localhost|127\.0\.0\.1|\[::1\])(?::(\d+))?$/);
+  if (!target || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+      !['http:', 'https:'].includes(url.protocol)) {
+    throw new InputError('Доступ разрешён только локально', 403);
+  }
+  const defaultPort = url.protocol === 'https:' ? '443' : '80';
+  if ((target[2] ?? defaultPort) !== (url.port || defaultPort) ||
+      (headers.has('x-forwarded-host') && headers.get('x-forwarded-host')?.toLowerCase() !== host) ||
+      (headers.has('x-forwarded-proto') && headers.get('x-forwarded-proto') !== url.protocol.slice(0, -1))) {
+    throw new InputError('Недопустимый адрес', 403);
+  }
+  const read = request.method === 'GET' || request.method === 'HEAD';
+  const site = headers.get('sec-fetch-site');
+  if (site !== null && site !== 'same-origin' && !(read && site === 'none')) {
+    throw new InputError('Межсайтовый запрос отклонён', 403);
+  }
+  const origin = headers.get('origin');
+  const expected = url.protocol + '//' + target[1] + (url.port ? ':' + url.port : '');
+  if ((!read || origin !== null) && origin !== expected) {
     throw new InputError('Недопустимый источник запроса', 403);
   }
-  if (request.headers.get('sec-fetch-site') === 'cross-site') throw new InputError('Межсайтовый запрос отклонён', 403);
-  if (!['GET','HEAD'].includes(request.method) && origin === null && request.headers.get('sec-fetch-site') !== null) throw new InputError('Не указан источник запроса', 403);
 }
 export function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new InputError('Ожидался JSON-объект');

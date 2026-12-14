@@ -27,6 +27,10 @@ export default defineConfig({
         url: baseURL + "/api/state",
         reuseExistingServer: false,
         timeout: 120000,
-        env: { ACADEMY_DB_PATH: join(db, "test.sqlite") },
+        env: {
+          ACADEMY_DB_PATH: join(db, "test.sqlite"),
+          ACADEMY_RUNTIME_ENABLED: "0",
+          ACADEMY_OLLAMA: "0",
+        },
       },
 });

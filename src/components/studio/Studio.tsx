@@ -4,6 +4,7 @@ import {
   useContext,
   useState,
   useEffect,
+  useLayoutEffect,
   useCallback,
   ReactNode,
 } from "react";
@@ -43,7 +44,7 @@ type Snapshot = {
 const empty: Snapshot = { completed: [], attempts: [], settings: {} };
 type Store = Snapshot & {
   reload: () => Promise<void>;
-  setPrefs: (values: Preferences) => Promise<void>;
+  setPrefs: (values: Preferences) => Promise<boolean>;
   ready: boolean;
 };
 const Context = createContext<Store | null>(null);
@@ -92,8 +93,10 @@ export function Studio({ children }: { children: ReactNode }) {
   const [store, setStore] = useState(empty),
     [error, setError] = useState(""),
     [ready, setReady] = useState(false);
-  const [menu, setMenu] = useState(false),
-    [focus, setFocus] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const focus =
+    store.settings.focus === true &&
+    (path.startsWith("/learn/") || path === "/sandbox");
   const reload = useCallback(async () => {
     try {
       const snapshot = await api<Snapshot>("state");
@@ -104,35 +107,36 @@ export function Studio({ children }: { children: ReactNode }) {
       setError(reason(e));
     }
   }, []);
-  const setPrefs = async (settings: Preferences) => {
+  const setPrefs = useCallback(async (settings: Preferences) => {
     try {
       await api("state", { settings });
       setStore((s) => ({ ...s, settings: { ...s.settings, ...settings } }));
       setError("");
+      return true;
     } catch (e) {
       setError(reason(e));
+      return false;
     }
-  };
+  }, []);
   useEffect(() => {
     const handle = window.setTimeout(() => void reload(), 0);
     return () => clearTimeout(handle);
   }, [reload]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     function keyboard(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         router.push("/search");
-        setFocus(false);
         setMenu(false);
       }
-      if (e.key === "Escape") {
-        setFocus(false);
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        if (focus) void setPrefs({ focus: false });
         setMenu(false);
       }
     }
     window.addEventListener("keydown", keyboard);
     return () => window.removeEventListener("keydown", keyboard);
-  }, [router]);
+  }, [router, focus, setPrefs]);
   const p = store.settings;
   useEffect(() => {
     document.documentElement.style.fontSize =
@@ -142,7 +146,6 @@ export function Studio({ children }: { children: ReactNode }) {
     path === href || (href === "/learn" && path.startsWith("/learn/"));
   const close = () => {
     setMenu(false);
-    setFocus(false);
   };
   return (
     <Context.Provider value={{ ...store, reload, setPrefs, ready }}>
@@ -232,7 +235,8 @@ export function Studio({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   className="tool focusTool"
-                  onClick={() => setFocus(!focus)}
+                  onClick={() => setPrefs({ focus: !focus })}
+                  aria-pressed={focus}
                   title={focus ? "Показать меню" : "Режим фокуса"}
                   aria-label={focus ? "Показать меню" : "Режим фокуса"}
                 >

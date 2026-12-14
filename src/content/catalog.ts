@@ -1,3 +1,4 @@
+import { withGuidance } from "./guidance";
 import { frontendPlus } from "./frontend-plus";
 import { opsPlus } from "./ops-plus";
 import { cppPlus } from "./cpp-plus";
@@ -34,7 +35,7 @@ export interface Track {
   lessons: Lesson[];
 }
 
-export const tracks: Track[] = [
+export const tracks: Track[] = withGuidance([
   {
     id: "cpp", title: "Программирование на C++",
     description: "От первой программы до владения памятью, обработки данных и проверяемого сервиса.",
@@ -117,7 +118,7 @@ export const tracks: Track[] = [
       ...engineering.devops, ...opsPlus
     ]
   }
-];
+]);
 
 export interface CurriculumProject {
   id: string;

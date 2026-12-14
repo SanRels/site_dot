@@ -301,3 +301,9 @@
     order: -1;
   }
 }
+
+.inlineLink {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.17em;
+}

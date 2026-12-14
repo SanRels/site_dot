@@ -408,7 +408,7 @@ export function CourseLesson({
         {previous && (
           <p>
             Перед этим:{" "}
-            <Link className="textlink" href={previous.href}>
+            <Link className={css.inlineLink} href={previous.href}>
               {previous.block.title}
             </Link>
             .

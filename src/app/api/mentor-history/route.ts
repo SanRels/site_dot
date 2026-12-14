@@ -12,7 +12,7 @@ export const GET = endpoint((request) => {
   }
   const rows = database()
     .prepare(
-      "SELECT id,role,content,model,status,createdAt FROM mentor_messages WHERE id < ? ORDER BY id DESC LIMIT ?",
+      "SELECT id,role,content,model,status,createdAt FROM mentor_messages WHERE id NOT IN (SELECT messageId FROM mentor_membership) AND id < ? ORDER BY id DESC LIMIT ?",
     )
     .all(
       before === null ? Number.MAX_SAFE_INTEGER : Number(before),
@@ -27,6 +27,6 @@ export const GET = endpoint((request) => {
 export const DELETE = endpoint(async (request) => {
   if ((await body(request, 1024)).confirm !== true)
     throw new InputError("Подтверди очистку истории");
-  const result = database().prepare("DELETE FROM mentor_messages").run();
+  const result = database().prepare("DELETE FROM mentor_messages WHERE id NOT IN (SELECT messageId FROM mentor_membership)").run();
   return json({ deleted: result.changes });
 });

@@ -100,7 +100,7 @@ test("До миграции: полная копия v2; неизвестная 
   init();
   const db = new DatabaseSync(file);
   db.exec(
-    "DROP TABLE studio_state; DROP TABLE mentor_messages; PRAGMA user_version=2",
+    "DROP TABLE mentor_membership; DROP TABLE mentor_sessions; DROP TABLE card_tracks; DROP TABLE course_progress; DROP TABLE studio_state; DROP TABLE mentor_messages; PRAGMA user_version=2",
   );
   db.close();
   assert.match(run("node", "scripts/preflight.mjs", "migrate"), /manual-v2/);

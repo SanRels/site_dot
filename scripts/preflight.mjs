@@ -53,12 +53,12 @@ try {
       ) {
         throw Error("Неизвестный формат базы. Проверьте ACADEMY_DB_PATH.");
       }
-      if (version > 3 || version < 0)
+      if (version > 4 || version < 0)
         throw Error("Эта версия приложения не поддерживает вашу базу данных.");
     } finally {
       db.close();
     }
-    if (version > 0 && (!migrate || version < 3)) {
+    if (version > 0 && (!migrate || version < 4)) {
       const snapshot = await createSnapshot(file);
       console.log(
         "Резервная копия до изменения:",

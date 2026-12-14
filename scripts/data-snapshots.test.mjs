@@ -50,7 +50,7 @@ test("Снимок включает подтверждённые записи WA
   const snap = await createSnapshot(file);
   db.exec("COMMIT");
   const path = join(snapshotDir(file), snap.name);
-  assert.equal(snap.schemaVersion, 3);
+  assert.equal(snap.schemaVersion, 4);
   assert.equal(statSync(snapshotDir(file)).mode & 0o777, 0o700);
   for (const f of [path, path + ".json"])
     assert.equal(statSync(f).mode & 0o777, 0o600);
@@ -123,7 +123,7 @@ test("CLI: копия версии 2 доступна после миграци�
   const { file, dir, run } = fixture(t);
   const db = new DatabaseSync(file);
   db.exec(
-    "DROP TABLE studio_state; DROP TABLE mentor_messages; PRAGMA user_version=2; INSERT INTO settings VALUES ('theme','system')",
+    "DROP TABLE mentor_membership; DROP TABLE mentor_sessions; DROP TABLE card_tracks; DROP TABLE course_progress; DROP TABLE studio_state; DROP TABLE mentor_messages; PRAGMA user_version=2; INSERT INTO settings VALUES ('theme','system')",
   );
   db.close();
   const path = run("scripts/data-backup.mjs");
@@ -137,7 +137,7 @@ test("CLI: копия версии 2 доступна после миграци�
   );
   for (const [source, version] of [
     [file, 2],
-    [target, 3],
+    [target, 4],
   ]) {
     const verification = new DatabaseSync(source, { readOnly: true });
     try {

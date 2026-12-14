@@ -75,6 +75,10 @@ const tables = [
   ],
   ["studio_state", "key value revision updatedAt", 3],
   ["mentor_messages", "id role content model status createdAt", 3],
+  ["mentor_sessions", "id title model trackId lessonId createdAt updatedAt openedAt", 4],
+  ["mentor_membership", "messageId sessionId", 4],
+  ["card_tracks", "cardId trackId", 4],
+  ["course_progress", "blockId trackId attempts passed updatedAt", 4],
 ] as const;
 
 // Validate the private staged copy, not a mutable live database.
@@ -86,8 +90,8 @@ function inspect(file: string) {
       db.prepare("PRAGMA user_version").get()?.user_version,
     );
     const invalid = () =>
-      Error("Несовместимая схема SQLite: нужна база Dev Academy версии 1–3.");
-    if (version < 1 || version > 3) throw invalid();
+      Error("Несовместимая схема SQLite: нужна база Dev Academy версии 1–4.");
+    if (version < 1 || version > 4) throw invalid();
     const expected = tables.filter(([, , introduced]) => introduced <= version);
     const actual = db
       .prepare(

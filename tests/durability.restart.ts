@@ -271,7 +271,7 @@ async function checkWorkspace(page: Page) {
   ).toBeVisible();
 }
 
-test("v2 → v3, завершение процесса, чистый браузер, отдельное восстановление", async () => {
+test("v2 → v4, завершение процесса, чистый браузер, отдельное восстановление", async () => {
   const dir = mkdtempSync(join(tmpdir(), "academy-restart-"));
   const file = join(dir, "original.sqlite");
   const recovered = join(dir, "recovered.sqlite");
@@ -288,7 +288,7 @@ test("v2 → v3, завершение процесса, чистый брауз�
       assert(auto, "Нет автокопии перед обновлением");
       const db = new DatabaseSync(file);
       try {
-        assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 3);
+        assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 4);
         // Persistence of a fixture only, not a live inference test.
         db.prepare(
           "INSERT INTO mentor_messages(role,content,model,status,createdAt) VALUES(?,?,?,?,?)",
@@ -311,7 +311,7 @@ test("v2 → v3, завершение процесса, чистый брауз�
       const meta = await response.json();
       assert.equal(meta.schemaVersion, 3);
       name = meta.name;
-      assert.match(name, /-manual-v3-.*\.sqlite$/);
+      assert.match(name, /-manual-v4-.*\.sqlite$/);
     });
     await withStudio(file, checkWorkspace);
     const restore = () =>

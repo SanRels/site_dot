@@ -4,7 +4,7 @@ export { databasePath } from './data-path';
 
 function schemaVersion(connection: DatabaseSync) {
   const version = Number(connection.prepare('PRAGMA user_version').get()?.user_version);
-  if (version < 0 || version > 3) throw Error('Неподдерживаемая версия базы');
+  if (version < 0 || version > 4) throw Error('Неподдерживаемая версия базы');
   return version;
 }
 
@@ -43,6 +43,38 @@ export function database() {
         createdAt TEXT NOT NULL
       ) STRICT;
       PRAGMA user_version=3;
+    `);
+    // K8 conversations were a flat journal with unknown provenance. Retain all
+    // old rows, never infer a topic, and never feed them to a new conversation.
+    if (version < 4) next.exec(`
+      CREATE TABLE mentor_sessions(
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 100),
+        model TEXT NOT NULL,
+        trackId TEXT NOT NULL CHECK(trackId IN ('cpp','frontend','devops','general')),
+        lessonId TEXT NOT NULL CHECK(lessonId='' OR trackId <> 'general'),
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL,
+        openedAt INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX mentor_scope ON mentor_sessions(trackId,lessonId,openedAt DESC);
+      CREATE TABLE mentor_membership(
+        messageId INTEGER PRIMARY KEY REFERENCES mentor_messages(id) ON DELETE CASCADE,
+        sessionId TEXT NOT NULL REFERENCES mentor_sessions(id) ON DELETE CASCADE
+      ) STRICT;
+      CREATE INDEX mentor_session_messages ON mentor_membership(sessionId,messageId);
+      CREATE TABLE card_tracks(
+        cardId TEXT PRIMARY KEY NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+        trackId TEXT NOT NULL CHECK(trackId IN ('cpp','frontend','devops'))
+      ) STRICT;
+      CREATE TABLE course_progress(
+        blockId TEXT PRIMARY KEY NOT NULL,
+        trackId TEXT NOT NULL CHECK(trackId IN ('cpp','frontend','devops')),
+        attempts INTEGER NOT NULL CHECK(attempts>=1),
+        passed INTEGER NOT NULL CHECK(passed IN (0,1)),
+        updatedAt TEXT NOT NULL
+      ) STRICT;
+      PRAGMA user_version=4;
     `);
     next.exec('COMMIT');
     db = next;

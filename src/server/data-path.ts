@@ -43,7 +43,7 @@ function adoptLegacy(source: string, target: string) {
     try {
       snapshot.exec('PRAGMA trusted_schema=OFF');
       const version = Number(snapshot.prepare('PRAGMA user_version').get()?.user_version);
-      if (version < 1 || version > 3 ||
+      if (version < 1 || version > 4 ||
           snapshot.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok') {
         throw Error('Не удалось проверить прежнюю базу. Исходный файл сохранён.');
       }

@@ -16,7 +16,16 @@ input, button, select { max-width: 100%; padding: .6rem; font: inherit; }
 input:invalid, select:invalid { outline: 2px solid #a02040; }`,
     "script.js": "",
   };
-  return { title, lesson, files, objectives, hints };
+  return {
+    title,
+    lesson,
+    files,
+    objectives: [
+      ...objectives,
+      "Внутри form используй только label, input, select и option. Напиши текст подписи прямо в label. Сохрани заданные id и имена полей, не добавляй обёртки или кнопки.",
+    ],
+    hints,
+  };
 }
 export const forms = {
   "seats-range": task(
@@ -129,7 +138,11 @@ export function isForm(id: string): id is FormId {
   return Object.hasOwn(forms, id);
 }
 const title = (field: HTMLInputElement | HTMLSelectElement) =>
-  Array.from(field.labels ?? []).some((l) => !!l.textContent?.trim());
+  Array.from(field.labels ?? []).some((label) =>
+    Array.from(label.childNodes).some(
+      (node) => node.nodeType === Node.TEXT_NODE && !!node.textContent?.trim(),
+    ),
+  );
 function matches(form: HTMLFormElement, expected: [string, string][]) {
   const actual = Array.from(new FormData(form).entries());
   return (
@@ -140,15 +153,112 @@ function matches(form: HTMLFormElement, expected: [string, string][]) {
   );
 }
 
-// Parse only into a detached inert fragment; never mount learner markup or
-// submit a form. Native constraints and successful values are the test oracle.
-export function evaluateForm(id: FormId, html: string): string[] {
+// Chromium resolves labels reliably only for connected controls. Rebuild
+// the exercise in a separate document with no browsing context. Originals,
+// raw HTML, event handlers, URLs and styles never enter the new document.
+const names = new Set([
+  "seats",
+  "slot",
+  "tag",
+  "ticket",
+  "owner",
+  "memo",
+  "track",
+  "emails",
+  "web",
+  "ops",
+  "cpp",
+]);
+const inputTypes = new Set(["text", "number", "time", "email", "checkbox"]);
+function isolatedForm(html: string): HTMLFormElement | null {
   const template = document.createElement("template");
   template.innerHTML = html;
-  const all = template.content.querySelectorAll("form");
-  if (all.length !== 1 || all[0].noValidate)
-    return ["Нужна одна форма с включённой браузерной проверкой."];
-  const form = all[0];
+  const original = template.content.querySelectorAll("form");
+  if (original.length !== 1 || original[0].hasAttribute("novalidate"))
+    return null;
+  const doc = document.implementation.createHTMLDocument("");
+  if (doc.defaultView !== null) return null;
+  const form = doc.createElement("form");
+  const copy = (from: Element, to: HTMLElement, depth: number): boolean => {
+    if (depth > 12) return false;
+    for (const node of from.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        to.append(doc.createTextNode(node.textContent ?? ""));
+        continue;
+      }
+      if (node.nodeType === Node.COMMENT_NODE) continue;
+      if (
+        !(node instanceof Element) ||
+        node.namespaceURI !== "http://www.w3.org/1999/xhtml"
+      )
+        return false;
+      const tag = node.localName;
+      if (
+        tag !== "label" &&
+        tag !== "input" &&
+        tag !== "select" &&
+        tag !== "option"
+      )
+        return false;
+      const child = doc.createElement(tag);
+      if (tag === "input") {
+        const type = node.getAttribute("type")?.toLowerCase() ?? "text";
+        if (!inputTypes.has(type)) return false;
+        child.setAttribute("type", type);
+        for (const attr of ["min", "max", "step"]) {
+          const value = node.getAttribute(attr);
+          if (value !== null) {
+            if (!/^(?:[0-9.:+-]{1,24}|any)$/.test(value)) return false;
+            child.setAttribute(attr, value);
+          }
+        }
+      }
+      if (tag === "label") {
+        const target = node.getAttribute("for");
+        if (target !== null) child.setAttribute("for", target);
+      }
+      if (tag === "input" || tag === "select") {
+        const name = node.getAttribute("name");
+        if (name !== null) {
+          if (!names.has(name)) return false;
+          child.setAttribute("name", name);
+        }
+        const id = node.getAttribute("id");
+        if (id !== null) {
+          if (!names.has(id)) return false;
+          child.setAttribute("id", id);
+        }
+      }
+      if (tag === "option" || tag === "input") {
+        const value = node.getAttribute("value");
+        if (value !== null) child.setAttribute("value", value);
+      }
+      for (const flag of [
+        "required",
+        "disabled",
+        "multiple",
+        "readonly",
+        "checked",
+        "selected",
+      ]) {
+        if (node.hasAttribute(flag)) child.setAttribute(flag, "");
+      }
+      if (!copy(node, child, depth + 1)) return false;
+      to.append(child);
+    }
+    return true;
+  };
+  if (!copy(original[0], form, 0)) return null;
+  doc.body.append(form);
+  return form;
+}
+
+export function evaluateForm(id: FormId, html: string): string[] {
+  const form = isolatedForm(html);
+  if (!form)
+    return [
+      "Используй одну форму с включённой проверкой. Внутри оставь только label, input, select и option с указанными в задании именами полей.",
+    ];
   const inputs = Array.from(form.querySelectorAll("input"));
   if (id === "multiple-tags") {
     if (

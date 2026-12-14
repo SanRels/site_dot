@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import Markdown from "react-markdown";
 import {
@@ -24,6 +24,7 @@ import HomeHero from "@/components/home/HomeHero";
 import VisualLab from "@/components/visuals/VisualLab";
 import Walkthrough from "@/components/visuals/Walkthroughs";
 import { api, reason, useAcademy } from "./Studio";
+import { indexEntries, navigation, searchEntries } from "./search-index";
 export const lessons = tracks.flatMap((track) =>
   track.lessons.map((lesson) => ({
     track,
@@ -445,6 +446,37 @@ export function Practice() {
         ))}
       </div>
       <PracticeLabs query={q} status={status} track={filter} />
+      {(filter === "all" || filter === "devops") &&
+        status === "all" &&
+        !q.trim() && (
+          <section
+            className="panel stack"
+            id="terminal-labs"
+            aria-labelledby="terminal-labs-title"
+          >
+            <h2 id="terminal-labs-title">Четыре занятия в терминале Linux</h2>
+            <p>
+              Это практикум с настоящими утилитами на учебных файлах. Запускай
+              из корня Dev Academy в своём терминале без sudo. Команды ниже
+              открывают меню, а проверка не записывает оценку в академию.
+            </p>
+            {[
+              ["logs", "Собрать сводку по журналу ошибок"],
+              ["modes", "Настроить права на конфигурацию и отчёт"],
+              ["backup", "Сделать и проверить резервную копию"],
+              ["git", "Отменить изменение новым коммитом Git"],
+            ].map(([id, title]) => (
+              <div className="stack" key={id}>
+                <h3>{title}</h3>
+                <div className="codebox">
+                  <pre>
+                    <code>{`node examples/devops-labs/main.mjs ${id}`}</code>
+                  </pre>
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
       <h2>Задания уроков</h2>
       <div className="panel">
         {!filtered.length && <p>Заданий с такими условиями нет.</p>}
@@ -924,73 +956,116 @@ export function Projects() {
 export function Search() {
   const [query, set] = useState(""),
     [notes, load] = useState<{ title: string; body: string; id: string }[]>([]),
+    [cards, setCards] = useState<{ front: string; back: string; id: string }[]>(
+      [],
+    ),
     [error, fail] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    api<{ notes: typeof notes }>("notes")
-      .then((r) => load(r.notes))
-      .catch((e) => fail(reason(e)));
+    input.current?.focus();
   }, []);
-  const all = [
-    ...labs.map((l) => ({
-      href: labHref(l),
-      category: "Практика · " + names[l.track],
-      title: l.title,
-      text: l.description,
-    })),
-    ...lessons.map(({ track: t, lesson: l, href }) => ({
-      href,
-      title: l.title,
-      category: names[t.id],
-      text: [
-        t.title,
-        l.body,
-        l.summary,
-        l.example?.code,
-        l.exercise.prompt,
-      ].join(" "),
-    })),
-    ...projects.map((p) => ({
-      href: "/projects#" + p.id,
-      title: p.title,
-      category: "Проект",
-      text: [
-        p.goal,
-        ...p.milestones,
-        ...p.acceptance,
-        ...kits[p.id].plan,
-        ...Object.keys(kits[p.id].files),
-      ].join(" "),
-    })),
-    ...notes.map((n) => ({
-      href: "/notes?id=" + n.id,
-      title: n.title,
-      category: "Заметка",
-      text: n.body,
-    })),
-  ];
-  const result = all.filter((r) =>
-    (r.category + " " + r.title + " " + r.text)
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
+  useEffect(() => {
+    let alive = true;
+    void Promise.allSettled([
+      api<{ notes: typeof notes }>("notes"),
+      api<{ cards: typeof cards }>("flashcards"),
+    ]).then(([n, c]) => {
+      if (!alive) return;
+      if (n.status === "fulfilled") load(n.value.notes);
+      if (c.status === "fulfilled") setCards(c.value.cards);
+      if (n.status === "rejected" || c.status === "rejected")
+        fail(
+          "Часть личных материалов не загрузилась. Уроки и проекты доступны для поиска.",
+        );
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const index = useMemo(
+    () =>
+      indexEntries([
+        ...navigation,
+        ...labs.map((l) => ({
+          href: labHref(l),
+          category: "Практика · " + names[l.track],
+          title: l.title,
+          text: l.description,
+        })),
+        ...lessons.map(({ track: t, lesson: l, href }) => ({
+          href,
+          title: l.title,
+          category: names[t.id],
+          text: [
+            t.title,
+            l.body,
+            l.summary,
+            ...l.objectives,
+            l.example?.code,
+            l.exercise.prompt,
+            l.exercise.question,
+          ].join(" "),
+        })),
+        ...projects.map((p) => ({
+          href: "/projects#" + p.id,
+          title: p.title,
+          category: "Проект",
+          text: [
+            p.goal,
+            ...p.milestones,
+            ...p.acceptance,
+            ...kits[p.id].plan,
+            ...Object.keys(kits[p.id].files),
+          ].join(" "),
+        })),
+        ...notes.map((n) => ({
+          href: "/notes?id=" + encodeURIComponent(n.id),
+          title: n.title,
+          category: "Заметка",
+          text: n.body,
+        })),
+        ...cards.map((c) => ({
+          href: "/review?card=" + encodeURIComponent(c.id),
+          title: c.front,
+          category: "Карточка",
+          text: c.back,
+        })),
+      ]),
+    [notes, cards],
   );
+  const result = useMemo(() => searchEntries(index, query), [index, query]);
   return (
     <div className="stack">
       <Heading title="Поиск">
-        По урокам, заданиям, примерам кода, проектам и заметкам
+        По урокам, заданиям, коду, проектам, заметкам и карточкам
       </Heading>
       <input
         className="field"
+        ref={input}
         type="search"
         aria-label="Поиск по академии"
         value={query}
+        maxLength={180}
         onChange={(e) => set(e.target.value)}
         placeholder="Например, vector или поток"
       />
       {error && <p role="alert">{error}</p>}
+      <p role="status">
+        {query.trim()
+          ? `Результатов: ${result.length}.`
+          : "Введи несколько слов, чтобы сузить поиск."}
+        {result.length > 80 && " Показаны первые 80."}
+      </p>
+      {(notes.length === 1000 || cards.length === 1000) && (
+        <p>
+          Личный поиск охватывает до 1 000 последних заметок и 1 000 ближайших
+          карточек.
+        </p>
+      )}
       <div className="panel">
         {!result.length && <p>Совпадений нет.</p>}
-        {result.map((r) => (
-          <Link className="unit" href={r.href} key={r.href}>
+        {result.slice(0, 80).map((r) => (
+          <Link className="unit" href={r.href} key={r.href} prefetch={false}>
             <span className="kicker">{r.category}</span>
             <strong>{r.title}</strong>
             <ArrowRight className="push" size={18} />

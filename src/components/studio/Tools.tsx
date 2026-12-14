@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import MentorPanel from "@/components/mentor/MentorPanel";
 import { useDraft, SaveStatus } from "./Draft";
 import { Notebook } from "./Notebook";
@@ -23,6 +25,8 @@ export function Notes() {
 }
 
 export function Review() {
+  const selectedId = useSearchParams().get("card");
+  const [openedCard, showCard] = useState<string | null>(null);
   const draft = useDraft("review.new", { front: "", back: "" }, (v) => {
     const card = v as Partial<Card> | null;
     return (
@@ -79,11 +83,50 @@ export function Review() {
   }
   const due = cards.filter((c) => new Date(c.dueAt).getTime() <= now),
     card = due[0];
+  const selected = selectedId
+    ? cards.find((item) => item.id === selectedId)
+    : undefined;
   return (
     <div className="stack">
       <Heading title="Карточки">
         Попробуй ответить вслух до того, как откроешь обратную сторону.
       </Heading>
+      {selectedId && (
+        <section className="panel stack" aria-labelledby="selected-card">
+          <h2 id="selected-card">Карточка из поиска</h2>
+          {selected ? (
+            <>
+              <h3 className="preserve">{selected.front}</h3>
+              <p>Просмотр не меняет срок повторения.</p>
+              <button
+                type="button"
+                className="btn"
+                aria-expanded={openedCard === selected.id}
+                aria-controls="selected-card-answer"
+                onClick={() =>
+                  showCard(openedCard === selected.id ? null : selected.id)
+                }
+              >
+                {openedCard === selected.id
+                  ? "Скрыть ответ карточки"
+                  : "Открыть ответ карточки"}
+              </button>
+              <p
+                id="selected-card-answer"
+                className="preserve"
+                hidden={openedCard !== selected.id}
+              >
+                {selected.back}
+              </p>
+            </>
+          ) : (
+            <p>{now ? "Карточка не найдена." : "Загружаем карточку…"}</p>
+          )}
+          <Link className="textlink" href="/review">
+            К очереди повторения
+          </Link>
+        </section>
+      )}
       <div className="duo">
         <section className="panel stack">
           <div className="kicker">

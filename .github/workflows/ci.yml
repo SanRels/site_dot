@@ -19,6 +19,6 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: node --test runtime/runner.test.mts scripts/data-snapshots.test.mjs scripts/local-control.test.mjs
-      - run: node --test examples/capstone/flow.test.mjs
+      - run: node --test examples/capstone/flow.test.mjs examples/devops-labs/flow.test.mjs
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high

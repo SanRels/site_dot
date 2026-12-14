@@ -1,3 +1,4 @@
+import { layoutProbe } from "./layout-probe";
 export type Files = Record<"index.html" | "style.css" | "script.js", string>;
 export type Log = { type: "log" | "info" | "warn" | "error"; message: string };
 
@@ -76,7 +77,7 @@ export function makePreview(
   files: Files,
   nonce: string,
   execute: boolean,
-  measureGrid = false,
+  measureGrid: boolean | "layout" = false,
 ): string {
   // Parsing into a detached template never activates its resource elements.
   const template = document.createElement("template");
@@ -134,14 +135,16 @@ export function makePreview(
   }, true);
   </script>`;
   const probe =
-    measureGrid && !execute
-      ? `<script nonce="${nonce}">{
+    measureGrid === "layout" && !execute
+      ? `<script nonce="${nonce}">${layoutProbe}</script>`
+      : measureGrid === true && !execute
+        ? `<script nonce="${nonce}">{
     const g=document.querySelector('.grid');
     const children=g ? Array.from(g.children).filter(el=>el.tagName==='ARTICLE') : [];
     const boxes=children.filter(el=>getComputedStyle(el).visibility==='visible').map(el=>el.getBoundingClientRect()).filter(box=>box.width>=20&&box.height>=16&&box.left>=0&&box.right<=innerWidth+1);
     parent.postMessage({token:'${nonce}',grid:!!g&&getComputedStyle(g).display==='grid',visible:boxes.length,rows:new Set(boxes.map(box=>Math.round(box.top))).size,width:innerWidth},'*');
   }</script>`
-      : "";
+        : "";
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${escapeEnd(files["style.css"], "style")}</style>${execute ? consoleBridge : ""}</head><body>${template.innerHTML}${js}${probe}</body></html>`;
 }
 

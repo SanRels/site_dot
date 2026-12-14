@@ -1,9 +1,18 @@
+import {
+  layouts,
+  layoutIds,
+  isLayout,
+  evaluateLayout,
+} from "./layout-practice";
+import { forms, formIds, isForm, evaluateForm } from "./forms";
 import { makePreview, previewToken, type Files } from "./preview";
 import { markup, checkMarkupTask } from "./markup";
 export const exerciseIds = [
   "semantic-card",
   "responsive-grid",
   ...(Object.keys(markup) as (keyof typeof markup)[]),
+  ...layoutIds,
+  ...formIds,
 ] as const;
 export type ExerciseId = (typeof exerciseIds)[number];
 export const exercises: Record<
@@ -17,6 +26,8 @@ export const exercises: Record<
   }
 > = {
   ...markup,
+  ...layouts,
+  ...forms,
   "semantic-card": {
     lesson: "web-document",
     title: "Семантическая карточка проекта",
@@ -63,6 +74,8 @@ export async function evaluateExercise(
   id: ExerciseId,
   files: Files,
 ): Promise<string[]> {
+  if (isLayout(id)) return evaluateLayout(id, files);
+  if (isForm(id)) return evaluateForm(id, files["index.html"]);
   if (id === "semantic-card") {
     const t = document.createElement("template");
     t.innerHTML = files["index.html"];

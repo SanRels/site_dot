@@ -159,3 +159,23 @@
     display: none;
   }
 }
+.options {
+  display: flex;
+  gap: 1.05rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.options strong {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+.preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 17rem;
+  overflow: auto;
+  line-height: 1.6;
+  background: var(--raised);
+  border-radius: 0.85rem;
+  padding: 1rem;
+}

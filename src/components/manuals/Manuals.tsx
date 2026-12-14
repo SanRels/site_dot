@@ -569,6 +569,12 @@ function Work({
               />
             </label>
             <SaveStatus drafts={[draft]} />
+            <Link
+              className="textlink"
+              href={"/mentor?work=" + encodeURIComponent(work.id)}
+            >
+              Обсудить с наставником <ArrowRight size={16} aria-hidden />
+            </Link>
             {ops ? (
               <p>
                 Выполняй задание в своём учебном окружении. Не сохраняй токены,

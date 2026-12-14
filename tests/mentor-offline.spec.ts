@@ -20,10 +20,8 @@ test("Наставник без Ollama: учебный разбор не ими�
   await guide.getByRole("button", { name: "Фронтенд" }).focus();
   await page.keyboard.press("Enter");
   await expect(guide.getByText(/Кнопка не реагирует/)).toBeVisible();
-  await page.getByText("Как подключить Ollama без подписки").click();
-  await expect(
-    page.getByText("ollama pull qwen2.5-coder:7b", { exact: true }),
-  ).toBeVisible();
+  await page.getByText("Настроить Ollama").click();
+  await expect(page.getByText("Qwen3.5 9B", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Проверить подключение" }).click();
   await expect(
     page.getByRole("button", { name: "Проверить подключение" }),

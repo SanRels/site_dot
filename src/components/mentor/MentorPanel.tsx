@@ -12,6 +12,9 @@ import {
   Unplug,
 } from "lucide-react";
 import css from "./mentor.module.css";
+import { manualWorks } from "@/content/manuals";
+import MentorSetup from "./MentorSetup";
+import type { SetupState } from "./setup-protocol";
 import { useSearchParams } from "next/navigation";
 import { Heading, lessons, MarkdownText } from "../studio/Learning";
 import { api, reason, useAcademy } from "../studio/Studio";
@@ -124,60 +127,15 @@ function OfflineGuide() {
     </section>
   );
 }
-function Setup() {
-  return (
-    <details className={css.setup}>
-      <summary>Как подключить Ollama без подписки</summary>
-      <div
-        className="stack"
-        style={{ marginTop: "1rem", overflowWrap: "anywhere" }}
-      >
-        <p>
-          1. Установи Ollama для Linux. Если служба ещё не запущена, открой
-          отдельный терминал и запусти её только на этом компьютере:
-        </p>
-        <code>OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 ollama serve</code>
-        <p>
-          Если служба уже работает, проверь эти два параметра в её настройках и
-          не запускай второй экземпляр.
-        </p>
-        <p>
-          2. Выбери <strong>одну</strong> модель и загрузи её во втором
-          терминале. Интернет нужен для скачивания. Академия не загружает модели
-          сама.
-        </p>
-        <code>ollama pull qwen2.5-coder:7b</code>
-        <p>
-          Для RTX 4060 с 8 ГБ видеопамяти начни с 7B в формате Q4_K_M: загрузка
-          около 4,7 ГБ. Для весов и рабочего контекста ориентируйся на 6–8 ГБ
-          свободной памяти. Это оценка, не замер.
-        </p>
-        <code>ollama pull qwen2.5-coder:3b</code>
-        <p>
-          При нехватке памяти вместо 7B попробуй 3B Q4_K_M: загрузка около 1,9
-          ГБ. Команда <code>ollama ps</code> покажет распределение нагрузки
-          после первого ответа.
-        </p>
-        <p>
-          3. Дождись сохранения изменений. В папке академии останови сервер и
-          запусти его с доступом к локальной модели:
-        </p>
-        <code>./stop.sh</code>
-        <code>ACADEMY_OLLAMA=1 ./start.sh</code>
-        <p>
-          4. Открой наставника и выбери модель. Если загружал её при открытой
-          странице, нажми «Проверить подключение».
-        </p>
-      </div>
-    </details>
-  );
-}
 export default function MentorPanel() {
   const { settings, ready, setPrefs } = useAcademy();
   const query = useSearchParams();
   const lesson = lessons.find(
     (l) => l.lesson.id === query.get("lesson"),
   )?.lesson;
+  const work = manualWorks.find((item) => item.id === query.get("work"));
+  const [setup, setSetup] = useState<SetupState | null>(null);
+  const [running, setRunning] = useState(false);
   const [models, list] = useState<string[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [connection, setConnection] = useState<ModelStatus["reason"]>();
@@ -188,7 +146,12 @@ export default function MentorPanel() {
   const [notice, info] = useState("");
   const [busy, wait] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [includeLesson, attach] = useState(true);
+  const [consent, attach] = useState("");
+  const sourceId = work?.id ?? lesson?.id ?? "";
+  const includeLesson = !!sourceId && consent === sourceId;
+  const mode = settings.mentorMode === "deep" ? "deep" : "quick";
+  const level =
+    settings.mentorLevel === "intermediate" ? "intermediate" : "beginner";
   const [previous, select] = useState<Entry | null>(null);
   const [history, show] = useState<Page | null>(null);
   const [historyError, warn] = useState("");
@@ -198,17 +161,24 @@ export default function MentorPanel() {
     models?.find((m) => m === settings.mentorModel) ?? models?.[0] ?? "";
   const remember = settings.mentorHistory !== false;
 
-  async function connect() {
+  async function connect(check = false): Promise<string[]> {
     setChecking(true);
     try {
+      const state = await api<SetupState>(
+        "mentor/setup" + (check ? "?check=1" : ""),
+      );
+      setSetup(state);
       const status = await api<ModelStatus>("mentor");
       setConnection(status.reason);
       list(status.models);
       info("");
+      return status.models;
     } catch (e) {
+      setSetup(null);
       list([]);
       setConnection("offline");
       info(reason(e));
+      return [];
     } finally {
       setChecking(false);
     }
@@ -250,6 +220,14 @@ export default function MentorPanel() {
         : "Не удалось сохранить настройку. Проверь подключение к академии.",
     );
     setSaving(false);
+    return ok;
+  }
+  async function enable(value: boolean) {
+    if (await change({ localMentorEnabled: value })) await connect();
+    else {
+      // Revert optimistic preferences: a failed opt-in must not be retried by an unrelated setting.
+      await setPrefs({ localMentorEnabled: setup?.enabled === true });
+    }
   }
   async function clear() {
     if (
@@ -275,9 +253,19 @@ export default function MentorPanel() {
   const context = [
     snippet.trim() ? "Фрагмент кода или вывод: " + snippet : "",
     previous ? "Предыдущее сообщение: " + previous.content.slice(0, 3000) : "",
-    lesson && includeLesson
-      ? [lesson.title, lesson.body, lesson.example?.code].join("\n")
-      : "",
+    includeLesson && work
+      ? [
+          work.title,
+          work.source.label,
+          work.source.locator,
+          work.task,
+          ...work.criteria,
+          work.theory,
+          work.example.code,
+        ].join("\n")
+      : lesson && includeLesson
+        ? [lesson.title, lesson.body, lesson.example?.code].join("\n")
+        : "",
   ]
     .filter(Boolean)
     .join("\n\n")
@@ -288,7 +276,15 @@ export default function MentorPanel() {
       .includes(filter.trim().toLocaleLowerCase("ru-RU")),
   );
   async function send() {
-    if (controller.current || !ready || !model || !message.trim()) return;
+    if (
+      running ||
+      checking ||
+      controller.current ||
+      !ready ||
+      !model ||
+      !message.trim()
+    )
+      return;
     const abort = new AbortController();
     controller.current = abort;
     wait(true);
@@ -299,7 +295,14 @@ export default function MentorPanel() {
       const res = await fetch("/api/mentor", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message, model, context, remember }),
+        body: JSON.stringify({
+          message,
+          model,
+          context,
+          remember,
+          mode,
+          level,
+        }),
         signal: abort.signal,
       });
       if (!res.ok || !res.body)
@@ -316,6 +319,7 @@ export default function MentorPanel() {
       if (!text.trim()) throw Error("Модель вернула пустой ответ.");
       ask("");
       setSnippet("");
+      attach("");
       select(null);
       info(
         res.headers.get("x-mentor-saved") === "1"
@@ -355,11 +359,22 @@ export default function MentorPanel() {
             <input
               type="checkbox"
               checked={remember}
-              disabled={!ready || saving || busy}
+              disabled={!ready || saving || busy || running}
               onChange={(e) => void change({ mentorHistory: e.target.checked })}
             />
             Сохранять новые вопросы и ответы на этом устройстве
           </label>
+          <MentorSetup
+            setup={setup}
+            models={models ?? []}
+            model={model}
+            locked={!ready || busy || saving || checking}
+            running={running}
+            setRunning={setRunning}
+            probe={connect}
+            enable={enable}
+            choose={(value) => change({ mentorModel: value })}
+          />
           {models === null ? (
             <p>Проверяем подключение…</p>
           ) : !models.length ? (
@@ -378,12 +393,11 @@ export default function MentorPanel() {
                     : "Ollama подключена, но не нашлось установленных локальных моделей."}{" "}
                 Уроки, задачи и сохранённая история доступны и без неё.
               </p>
-              <Setup />
               <button
                 type="button"
                 className="btn primary"
-                disabled={checking}
-                onClick={connect}
+                disabled={checking || running || saving}
+                onClick={() => void connect()}
               >
                 {checking ? "Проверяем подключение…" : "Проверить подключение"}
               </button>
@@ -394,8 +408,8 @@ export default function MentorPanel() {
                 <strong>Ollama подключена</strong>
                 <button
                   className="btn"
-                  disabled={busy || saving || checking}
-                  onClick={connect}
+                  disabled={busy || saving || checking || running}
+                  onClick={() => void connect()}
                 >
                   Проверить подключение
                 </button>
@@ -403,7 +417,7 @@ export default function MentorPanel() {
                   <button
                     key={m}
                     className="btn"
-                    disabled={!ready || busy || saving}
+                    disabled={!ready || busy || saving || running || checking}
                     aria-pressed={model === m}
                     onClick={() => void change({ mentorModel: m })}
                   >
@@ -411,16 +425,89 @@ export default function MentorPanel() {
                   </button>
                 ))}
               </div>
-              {lesson && (
+              <div className={css.options}>
+                <div>
+                  <strong>Как объяснять</strong>
+                  <div
+                    className={css.chips}
+                    role="group"
+                    aria-label="Уровень знаний"
+                  >
+                    {(
+                      [
+                        ["beginner", "С нуля"],
+                        ["intermediate", "Есть опыт"],
+                      ] as const
+                    ).map(([v, label]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        disabled={busy || running || saving || !ready}
+                        aria-pressed={level === v}
+                        onClick={() => void change({ mentorLevel: v })}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <strong>Режим ответа</strong>
+                  <div
+                    className={css.chips}
+                    role="group"
+                    aria-label="Режим ответа"
+                  >
+                    {(
+                      [
+                        ["quick", "Быстрый"],
+                        ["deep", "Углублённый"],
+                      ] as const
+                    ).map(([v, label]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        disabled={busy || running || saving || !ready}
+                        aria-pressed={mode === v}
+                        onClick={() => void change({ mentorMode: v })}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <p>
+                {mode === "quick"
+                  ? "Короткий ответ без долгого рассуждения, если модель это поддерживает."
+                  : "На подробный разбор может понадобиться больше времени и памяти."}
+              </p>
+              {(work || lesson) && (
                 <label className="row">
                   <input
                     type="checkbox"
                     checked={includeLesson}
                     disabled={busy}
-                    onChange={(e) => attach(e.target.checked)}
+                    onChange={(e) => attach(e.target.checked ? sourceId : "")}
                   />
-                  Приложить материал и пример из урока «{lesson.title}»
+                  Приложить{" "}
+                  {work
+                    ? "условие работы, критерии, теорию и пример"
+                    : "материал и пример урока"}{" "}
+                  «{work?.title ?? lesson?.title}». Черновик не прикладывается.
                 </label>
+              )}
+              {context && (
+                <details>
+                  <summary>
+                    Посмотреть, что получит модель помимо вопроса
+                  </summary>
+                  <p>
+                    До 8 000 символов. Сначала идёт твой фрагмент, затем
+                    выбранный ответ и материал. Лишний текст не передаётся.
+                  </p>
+                  <pre className={css.preview}>{context}</pre>
+                </details>
               )}
               {previous && (
                 <div className="row">
@@ -523,7 +610,14 @@ export default function MentorPanel() {
               ) : (
                 <button
                   className="btn primary"
-                  disabled={!message.trim() || saving || loading || !ready}
+                  disabled={
+                    !message.trim() ||
+                    saving ||
+                    loading ||
+                    !ready ||
+                    running ||
+                    checking
+                  }
                   onClick={send}
                 >
                   Спросить

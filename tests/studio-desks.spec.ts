@@ -125,3 +125,59 @@ test("Поиск: справочник целиком доступен с кла
   await group.getByRole("button", { name: /^Справочник/ }).click();
   await expect(links).toHaveCount(Math.min(24, total));
 });
+
+test("Заметки: выбор той же записи и переключение во время сохранения не возвращают старый текст", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("Нужен адрес тестового сервера.");
+  const marker = "Редактирование " + Date.now();
+  const id = crypto.randomUUID();
+  const headers = { origin: new URL(baseURL).origin };
+  const path = "/api/notes";
+  const created = await request.post(path, {
+    headers,
+    data: { id, title: marker, body: "Исходный текст" },
+  });
+  expect(created.ok()).toBeTruthy();
+  let resume!: () => void;
+  const hold = new Promise<void>((done) => {
+    resume = done;
+  });
+  try {
+    await page.goto("/notes?id=" + id);
+    const input = page.getByLabel("Текст заметки", { exact: true });
+    const active = page.getByRole("button", { name: marker, exact: true });
+    await expect(input).toHaveValue("Исходный текст");
+    await input.fill("Абзац в редакторе");
+    await active.click();
+    await expect(input).toHaveValue("Абзац в редакторе");
+    await expect(input).toBeFocused();
+    await page.route("**/api/notes", async (route) => {
+      if (route.request().method() === "POST") await hold;
+      await route.continue();
+    });
+    const started = page.waitForRequest(
+      (r) =>
+        r.url().endsWith(path) &&
+        r.method() === "POST" &&
+        r.postDataJSON().body === "Запись в пути",
+    );
+    await input.fill("Запись в пути");
+    await started;
+    await page
+      .getByRole("button", { name: "Новая заметка", exact: true })
+      .click();
+    await expect(input).toBeDisabled();
+    resume();
+    await expect(input).toHaveValue("");
+    await active.click();
+    await expect(input).toHaveValue("Запись в пути");
+    await page.reload();
+    await expect(input).toHaveValue("Запись в пути");
+  } finally {
+    resume();
+    await request.delete(path + "?id=" + id, { headers });
+  }
+});

@@ -158,16 +158,32 @@ function Editor({
     timer.current = window.setTimeout(() => void save(), 800);
   }
   async function open(next: Note) {
-    if (
-      current.current &&
-      !(await save()) &&
-      !confirm("Заметка не сохранена. Отменить изменения?")
-    )
+    // The list holds the last saved copy, not the current edit.
+    if (next.id === note.id) {
+      textArea.current?.focus();
       return;
-    current.current = null;
-    revision.current++;
-    edit(next);
-    info("");
+    }
+    wait(true);
+    try {
+      // save() clears current before the HTTP response. Don't let a quick
+      // switch back revive an older copy or swallow an in-flight error.
+      const pending = saving.get(note.id);
+      const saved = current.current
+        ? await save()
+        : !pending ||
+          (await pending.then(
+            () => true,
+            () => false,
+          ));
+      if (!saved && !confirm("Заметка не сохранена. Отменить изменения?"))
+        return;
+      current.current = null;
+      revision.current++;
+      edit(next);
+      info("");
+    } finally {
+      wait(false);
+    }
   }
   async function remove() {
     if (!confirm("Удалить эту заметку?")) return;

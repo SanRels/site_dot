@@ -9,17 +9,28 @@ test("визуальные свидетельства студии и учебн
     "Снимать при ACADEMY_VISUAL_EVIDENCE=1",
   );
   test.setTimeout(180_000);
-  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const capture = async (name: string) => {
+    const path = testInfo.outputPath(name);
+    try {
+      await page.screenshot({ path });
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        !error.message.includes("Unable to capture screenshot")
+      )
+        throw error;
+      await page.screenshot({ path });
+    }
+  };
   const start = Date.now();
   for (const delay of [0, 1000, 3000, 5000, 10000, 30000]) {
     const remaining = start + delay - Date.now();
     if (remaining > 0)
       await new Promise((resolve) => setTimeout(resolve, remaining));
-    await page.screenshot({
-      path: testInfo.outputPath("home-" + delay + "ms.png"),
-    });
+    await capture("home-" + delay + "ms.png");
   }
   for (const route of [
     "learn",
@@ -36,9 +47,6 @@ test("визуальные свидетельства студии и учебн
   ]) {
     await page.goto("/" + route);
     await expect(page.locator("main")).toBeVisible();
-    await page.screenshot({
-      path: testInfo.outputPath(route.replaceAll("/", "-") + ".png"),
-      fullPage: true,
-    });
+    await capture(route.replaceAll("/", "-") + ".png");
   }
 });

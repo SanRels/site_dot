@@ -14,7 +14,6 @@ import Link from "next/link";
 import { tracks } from "@/content/catalog";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  CodeXml,
   BookOpen,
   House,
   PanelsTopLeft,
@@ -234,6 +233,7 @@ export function Studio({ children }: { children: ReactNode }) {
       <MotionConfig reducedMotion={p.still ? "always" : "user"}>
         <div
           className="studio"
+          data-page={path.split("/")[1] || "home"}
           data-theme={p.theme ?? "dark"}
           data-accent={p.accent}
           data-still={!!p.still}
@@ -247,11 +247,13 @@ export function Studio({ children }: { children: ReactNode }) {
             {!focus && (
               <header className="mast">
                 <Link href="/" className="brand" onClick={close}>
-                  <CodeXml size={29} strokeWidth={2.6} />
+                  <span aria-hidden className="monogram">
+                    DA
+                  </span>
                   Dev Academy
                 </Link>
                 <nav className="pill" aria-label="Основное меню">
-                  {links.slice(1, 5).map(({ href, title }) => (
+                  {[...links.slice(0, 5), links[8]].map(({ href, title }) => (
                     <Link
                       aria-current={selected(href) ? "page" : undefined}
                       href={href}
@@ -276,6 +278,15 @@ export function Studio({ children }: { children: ReactNode }) {
                     href="/search"
                   >
                     <Search size={20} />
+                  </Link>
+                  <Link
+                    className="tool settingsShortcut"
+                    href="/settings"
+                    title="Настройки"
+                    aria-label="Персонализация"
+                    onClick={close}
+                  >
+                    <Settings2 size={20} />
                   </Link>
                   <button
                     className="tool compactMenu"

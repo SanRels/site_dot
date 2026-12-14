@@ -1153,3 +1153,170 @@ main > [data-track] .duo .unit:hover .step {
     top: 1.45rem;
   }
 }
+
+/* Настройки и личные материалы: границы полей заметно контрастнее
+   декоративных разделителей. Цвета следуют локальной теме. */
+.studio:is(
+    [data-page="notes"],
+    [data-page="review"],
+    [data-page="settings"],
+    [data-page="progress"]
+  )
+  main {
+  --control-line: color-mix(in srgb, var(--muted) 80%, var(--surface));
+}
+:is([data-page="notes"], [data-page="review"], [data-page="settings"])
+  main
+  :is(.field, .btn:not(.primary, [aria-pressed="true"])) {
+  border-color: var(--control-line);
+}
+:is([data-page="notes"], [data-page="review"], [data-page="settings"])
+  main
+  :is(.btn, .field):enabled:hover {
+  border-color: var(--tone);
+}
+:is([data-page="notes"], [data-page="review"]) main .btn.primary:disabled {
+  opacity: 1;
+  background: var(--raised);
+  border: 1px dashed var(--control-line);
+  color: var(--muted);
+}
+:is([data-page="notes"], [data-page="review"]) main .field {
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.65;
+  caret-color: var(--tone);
+}
+:is([data-page="notes"], [data-page="review"]) main .field:focus {
+  outline: 3px solid var(--tone);
+  outline-offset: 3px;
+  border-color: var(--tone);
+}
+:is([data-page="notes"], [data-page="review"])
+  main
+  [role="status"]:not(:empty) {
+  font-size: 0.94rem;
+  font-weight: 650;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+[data-page="notes"] .deskGrid > aside {
+  gap: 0.75rem;
+  max-height: 72dvh;
+  overflow: auto;
+  scroll-padding: 0.85rem;
+  scrollbar-gutter: stable;
+}
+[data-page="notes"] .deskGrid > aside > * {
+  flex: none;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+[data-page="notes"] .deskGrid > aside > .btn[aria-pressed] {
+  border-radius: 0.8rem;
+  scroll-margin-block: 0.5rem;
+}
+[data-page="notes"] .deskGrid > aside > .btn[aria-pressed="true"] {
+  border-inline-start-width: 0.4rem;
+  font-weight: 800;
+}
+[data-page="notes"] .deskGrid .prose {
+  margin-top: 1rem;
+  line-height: 1.75;
+}
+[data-page="review"] .duo > section:first-child .preserve {
+  max-width: 66ch;
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 1.06rem;
+  line-height: 1.75;
+  color: var(--ink);
+}
+[data-page="review"] .duo > section:first-child .btn {
+  min-height: 2.75rem;
+}
+[data-page="settings"] main fieldset.row {
+  min-inline-size: 0;
+  gap: 0.68rem;
+}
+[data-page="settings"] main fieldset.row .btn {
+  min-height: 2.75rem;
+  max-width: 100%;
+  gap: 0.55rem;
+  border-radius: 0.85rem;
+  padding-inline: 0.85rem;
+}
+/* Резервируем место под галочку и при переключении не сдвигаем кнопки.
+   Это фигура без текста: доступное имя кнопки не меняется. */
+[data-page="settings"] main fieldset.row .btn[aria-pressed]::before {
+  content: "";
+  flex: none;
+  width: 0.44rem;
+  height: 0.8rem;
+  border: solid transparent;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.1rem) rotate(45deg);
+}
+[data-page="settings"] main fieldset.row .btn[aria-pressed="true"]::before {
+  border-color: currentColor;
+}
+[data-page="settings"] .checkline {
+  min-height: 2.75rem;
+  padding-block: 0.5rem;
+}
+[data-page="settings"] .checkline input {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-top: 0.13rem;
+}
+[data-page="settings"] .restoreTable {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+[data-page="progress"] .meter progress {
+  height: 0.56rem;
+  outline: 1px solid var(--control-line);
+  outline-offset: 1px;
+}
+[data-page="progress"] .unit:has(time) {
+  flex-wrap: wrap;
+  row-gap: 0.35rem;
+}
+[data-page="progress"] .unit time {
+  font-variant-numeric: tabular-nums;
+}
+[data-page="progress"] .unit:has(time) .push {
+  font-weight: 700;
+}
+[data-page="progress"] .answerHistory span {
+  width: 1.9rem;
+  height: 1.9rem;
+  display: inline-grid;
+  place-items: center;
+  font-size: 1rem;
+  line-height: 1;
+}
+@media (max-width: 850px) {
+  [data-page="notes"] .deskGrid > aside {
+    max-height: max(13rem, 34dvh);
+  }
+  [data-page="settings"] main fieldset.row .btn {
+    flex: 1 1 7rem;
+    justify-content: center;
+  }
+}
+@media (forced-colors: active) {
+  [data-page="settings"] main fieldset.row .btn[aria-pressed="false"]::before {
+    visibility: hidden;
+  }
+  :is(
+      [data-page="notes"],
+      [data-page="review"],
+      [data-page="settings"],
+      [data-page="progress"]
+    )
+    main
+    :focus-visible {
+    outline: 3px solid Highlight;
+  }
+}

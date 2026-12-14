@@ -54,13 +54,13 @@ export const POST = endpoint(async (request) => {
       correct,
       explanation: correct
         ? exercise.explanation
-        : "Пока не совпадает. Сверь исходные данные и формат результата; полная практика оценивается по критериям ниже.",
+        : "Пока не совпадает. Сверь исходные данные и формат результата; сверь самостоятельное задание с его критериями.",
     });
   }
   if (input.mode !== undefined && input.mode !== "checks")
     throw new InputError("Неизвестный вид проверки");
   const choices = input.choices;
-  const { checks, example } = selected.block;
+  const { checks } = selected.block;
   if (
     !Array.isArray(choices) ||
     choices.length !== checks.length ||
@@ -88,7 +88,7 @@ export const POST = endpoint(async (request) => {
       correct: correct[i],
       explanation: correct[i]
         ? check.why
-        : `Пока нет. Сравни свой ответ с примером: ${example.result}`,
+        : "Пока нет. " + check.why,
     })),
   });
 });

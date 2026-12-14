@@ -21,8 +21,9 @@
   font-size: 0.81rem;
 }
 .shell > small {
-  display: block;
-  margin: 0.5rem 0;
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 0 0.75rem 0.8rem;
 }
 .shell button {
   font-weight: 620;
@@ -51,7 +52,9 @@
   padding: 0.28rem;
   border-radius: 1.1rem;
   width: min(100%, 26rem);
-  display: grid;
+  display: inline-grid;
+  vertical-align: middle;
+  margin-bottom: 0.75rem;
   grid-template-columns: 1fr 1.4fr 1.12fr;
   box-shadow:
     0 12px 30px #0307193d,
@@ -164,6 +167,64 @@
 .panel h2 {
   font-size: 1.2rem;
   margin: 0.5rem 0;
+}
+.briefHeading,
+.briefHeading a {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.briefHeading {
+  justify-content: space-between;
+  color: var(--pg-muted);
+  font-size: 0.81rem;
+  font-weight: 640;
+}
+.briefHeading a {
+  color: var(--pg-accent);
+  min-height: 1.75rem;
+}
+.briefHeading a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+.brief ol {
+  margin-block: 0.85rem;
+  max-width: 88ch;
+}
+.brief ol li::marker {
+  color: var(--pg-accent);
+  font-weight: 720;
+}
+.brief .actions button.check {
+  color: #101829;
+  background: var(--pg-accent);
+  border-color: var(--pg-accent);
+}
+.brief .actions button.check:hover {
+  background: #b5f0ff;
+}
+.verdict ul,
+.verdict p,
+.brief .hints {
+  margin-block: 0.8rem;
+  border-radius: 0.65rem;
+  padding: 0.75rem 0.7rem 0.75rem 1.9rem;
+  background: #272135;
+  color: #ffd0bb;
+}
+.verdict p {
+  padding-left: 0.8rem;
+  background: #173335;
+  color: #adf4d3;
+}
+.brief .hints {
+  background: #1b293f;
+  color: #d3eaff;
+}
+.cppBrief {
+  min-width: 0;
+  --pg-accent: #cfb1ff;
 }
 .muted {
   margin: 0.4rem 0;
@@ -434,6 +495,31 @@
   margin: 0.4rem 0.8rem;
   max-width: 85ch;
 }
+/* Only the exercise brief takes a column. The explorer's breakpoint and
+   saved split must follow the width left for the workbench, not the screen. */
+.brief + div {
+  min-width: 0;
+  container-type: inline-size;
+}
+@container (min-width: 84rem) {
+  .shell [role="tabpanel"][data-guided="true"] {
+    grid-template-columns: clamp(21rem, 24cqw, 30rem) minmax(0, 1fr);
+    column-gap: 1rem;
+    align-items: start;
+    --code-height: clamp(21rem, calc(100dvh - 31rem), 64rem);
+  }
+  .brief,
+  [data-guided="true"] > .cppBrief {
+    position: sticky;
+    top: 1rem;
+  }
+  .brief {
+    padding: clamp(1rem, 1.1cqw, 1.5rem);
+  }
+  .brief .actions button {
+    flex: 1 1 auto;
+  }
+}
 @container (max-width:1040px) {
   .ide[data-explorer="true"] {
     grid-template-columns: minmax(0, 1fr);
@@ -469,6 +555,10 @@
   }
 }
 @container (max-width:510px) {
+  .shell > small {
+    margin-inline-start: 0;
+    display: block;
+  }
   .tabs {
     gap: 0.1rem;
   }

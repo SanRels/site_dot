@@ -1,5 +1,11 @@
 "use client";
-import { useRef, useState, type ReactNode, type PointerEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type PointerEvent,
+} from "react";
 import {
   Braces,
   BookOpen,
@@ -107,10 +113,32 @@ export function Workspace({
       ? settings.lessonPane
       : "road";
   const parent = useRef<HTMLDivElement>(null);
+  const primary = useRef<HTMLElement>(null);
+  const secondary = useRef<HTMLElement>(null);
   const saved =
     typeof settings.lessonWidth === "number" ? clamp(settings.lessonWidth) : 32;
   const width = drag ?? saved;
   const collapsed = settings.collapsed === true;
+  const showRoute = !collapsed && pane !== "road" && !settings.focus;
+  useLayoutEffect(() => {
+    if (!ready || collapsed) return;
+    const list = pane === "road" ? primary.current : secondary.current;
+    const current = list?.querySelector('.unit[aria-current="page"]');
+    if (!list || !current) return;
+    // Прокручиваем только маршрут. scrollIntoView сдвинул бы и сам урок, в том числе #task.
+    const reveal = () => {
+      if (!list.clientHeight) return;
+      const item = current.getBoundingClientRect();
+      const top = item.top - list.getBoundingClientRect().top - list.clientTop;
+      if (top < 0 || top + item.height > list.clientHeight)
+        list.scrollTop += top - (list.clientHeight - item.height) / 2;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    observer.observe(current);
+    return () => observer.disconnect();
+  }, [ready, collapsed, pane, showRoute, lesson.id]);
   function position(event: PointerEvent) {
     const box = parent.current?.getBoundingClientRect();
     return box ? clamp((100 * (event.clientX - box.left)) / box.width) : saved;
@@ -159,6 +187,7 @@ export function Workspace({
         style={{ "--panelWidth": width + "%" } as React.CSSProperties}
       >
         <aside
+          ref={primary}
           id="lessonPane"
           hidden={collapsed}
           className="panel workPane"
@@ -225,6 +254,16 @@ export function Workspace({
         )}
         {children}
       </div>
+      {showRoute && (
+        <nav
+          ref={secondary}
+          className="panel workPane workspaceRoute"
+          aria-label="Маршрут курса"
+        >
+          <h2>Маршрут</h2>
+          {road}
+        </nav>
+      )}
     </div>
   );
 }

@@ -1,8 +1,16 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useDraft, SaveStatus } from "../studio/Draft";
-import { Braces, Cpu, Terminal } from "lucide-react";
+import {
+  BookOpen,
+  Braces,
+  Check,
+  Cpu,
+  Lightbulb,
+  Terminal,
+} from "lucide-react";
 import Editor from "./Editor";
 import DevOpsLab from "./DevOpsLab";
 import CppLab from "./CppLab";
@@ -245,12 +253,24 @@ function Playground({
         role="tabpanel"
         id={`academy-panel-${mode}`}
         aria-labelledby={`academy-tab-${mode}`}
+        data-guided={Boolean(
+          (mode === "frontend" && exercise) || (mode === "cpp" && selected),
+        )}
       >
         {mode === "frontend" ? (
           <>
             {exercise && (
-              <div className={css.panel}>
-                <h2>{exercises[exercise].title}</h2>
+              <section
+                className={`${css.panel} ${css.brief}`}
+                aria-labelledby="exercise-title"
+              >
+                <div className={css.briefHeading}>
+                  Упражнение
+                  <Link href={"/learn/frontend/" + exercises[exercise].lesson}>
+                    <BookOpen size={16} aria-hidden="true" />К уроку
+                  </Link>
+                </div>
+                <h2 id="exercise-title">{exercises[exercise].title}</h2>
                 <ol>
                   {exercises[exercise].objectives.map((o) => (
                     <li key={o}>{o}</li>
@@ -259,6 +279,7 @@ function Playground({
                 <div className={css.actions}>
                   <button
                     type="button"
+                    className={css.check}
                     disabled={checking}
                     onClick={async () => {
                       const current = ++checkNo.current;
@@ -284,24 +305,20 @@ function Playground({
                       }
                     }}
                   >
+                    <Check size={16} aria-hidden="true" />
                     {checking ? "Проверяю…" : "Проверить упражнение"}
                   </button>
                   <button
                     type="button"
                     disabled={hint >= exercises[exercise].hints.length}
+                    aria-controls="exercise-hints"
                     onClick={() => setHint((x) => x + 1)}
                   >
+                    <Lightbulb size={16} aria-hidden="true" />
                     Следующая подсказка
                   </button>
                 </div>
-                {hint > 0 && (
-                  <ol>
-                    {exercises[exercise].hints.slice(0, hint).map((h) => (
-                      <li key={h}>{h}</li>
-                    ))}
-                  </ol>
-                )}
-                <div aria-live="polite">
+                <div className={css.verdict} aria-live="polite">
                   {report &&
                     (report.length ? (
                       <ul>
@@ -313,10 +330,19 @@ function Playground({
                       <p>Все локальные проверки пройдены.</p>
                     ))}
                 </div>
+                <div id="exercise-hints" aria-live="polite">
+                  {hint > 0 && (
+                    <ol className={css.hints} aria-label="Подсказки">
+                      {exercises[exercise].hints.slice(0, hint).map((h) => (
+                        <li key={h}>{h}</li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
                 <p className={css.muted}>
                   Это проверка в браузере, а не скрытая серверная оценка.
                 </p>
-              </div>
+              </section>
             )}
             <Workbench
               files={files}
@@ -337,27 +363,29 @@ function Playground({
           </>
         ) : mode === "cpp" ? (
           <>
-            <CppLab
-              source={source}
-              selected={selected}
-              onSelect={(id) => {
-                select(id);
-                rememberSelection("cpp", id);
-                clear();
-              }}
-              loadStarter={(v) => {
-                clear();
-                setSource(v);
-              }}
-              runnerReady={!!runtime?.available}
-            />
-            <p className={css.muted}>
-              {runtime === null
-                ? "Проверяю доступность исполнителя…"
-                : runtime.available
-                  ? "Изолированный исполнитель доступен."
-                  : "Без изолированного исполнителя запуск выключен."}
-            </p>
+            <div className={css.cppBrief}>
+              <CppLab
+                source={source}
+                selected={selected}
+                onSelect={(id) => {
+                  select(id);
+                  rememberSelection("cpp", id);
+                  clear();
+                }}
+                loadStarter={(v) => {
+                  clear();
+                  setSource(v);
+                }}
+                runnerReady={!!runtime?.available}
+              />
+              <p className={css.muted}>
+                {runtime === null
+                  ? "Проверяю доступность исполнителя…"
+                  : runtime.available
+                    ? "Изолированный исполнитель доступен."
+                    : "Без изолированного исполнителя запуск выключен."}
+              </p>
+            </div>
             <div
               className={css.pair}
               style={

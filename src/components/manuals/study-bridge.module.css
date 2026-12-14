@@ -1,0 +1,165 @@
+.root {
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--line));
+  border-radius: 1.15rem;
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--tone) 7%, var(--surface)),
+    var(--surface) 72%
+  );
+}
+.root > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  cursor: pointer;
+  padding: 1rem 1.15rem;
+  font-weight: 740;
+  line-height: 1.45;
+  list-style: none;
+}
+.root > summary::-webkit-details-marker {
+  display: none;
+}
+.root > summary > svg {
+  flex: none;
+  color: var(--tone);
+}
+.root > summary > svg:last-child {
+  margin-left: auto;
+  transition: transform 0.18s ease;
+}
+.root[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.root > summary small {
+  display: block;
+  line-height: 1.6;
+  color: var(--tone);
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.body {
+  padding: 0 1.2rem 1.2rem;
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.body small {
+  line-height: 1.5;
+  color: var(--muted);
+}
+.body pre,
+.formula {
+  background: var(--raised);
+  padding: 0.9rem 1rem;
+  color: var(--ink);
+  line-height: 1.6;
+  font-size: 0.94rem;
+  border-radius: 0.8rem;
+  tab-size: 4;
+}
+.diagram {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.75rem), 1fr));
+  gap: 0.55rem;
+}
+.diagram > div {
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  padding: 0.6rem;
+  border-radius: 0.9rem;
+  display: grid;
+  gap: 0.3rem;
+  line-height: 1.45;
+  transition: background 0.18s ease;
+}
+.diagram > div[data-active] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--tone) 60%, var(--line));
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 8%, var(--surface));
+}
+.diagram code {
+  font-size: 0.94rem;
+  font-weight: 650;
+}
+.choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.choices legend {
+  font-weight: 690;
+  padding: 0 0 0.45rem;
+}
+.choices button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  gap: 0.4rem;
+  line-height: 1.35;
+  padding: 0.5rem 0.85rem;
+  font-weight: 670;
+  font-size: 0.95rem;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--raised);
+}
+.choices button:enabled:hover {
+  border-color: var(--tone);
+}
+.choices button[aria-pressed="true"] {
+  background: var(--tone);
+  color: var(--on);
+  border-color: var(--tone);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--on) 36%, transparent);
+}
+.progress {
+  width: 100%;
+  height: 0.38rem;
+  accent-color: var(--tone);
+  border: 0;
+  border-radius: 0.3rem;
+  background: var(--raised);
+  overflow: hidden;
+}
+.progress::-webkit-progress-bar {
+  background: var(--raised);
+}
+.progress::-webkit-progress-value {
+  background: var(--tone);
+}
+.source summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--tone);
+}
+.source pre {
+  margin-top: 0.65rem;
+}
+@media (max-width: 540px) {
+  .root > summary {
+    padding: 0.8rem;
+    gap: 0.45rem;
+  }
+  .body {
+    padding: 0 0.8rem 0.85rem;
+  }
+  .choices button {
+    padding: 0.5rem 0.6rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root > summary > svg:last-child,
+  .choices button,
+  .diagram > div {
+    transition: none;
+  }
+}

@@ -31,6 +31,8 @@ import { useDraft, SaveStatus } from "../studio/Draft";
 import { useJournal, Roadmap, Environment, Knowledge } from "./Journal";
 import { CourseMap } from "./CourseMap";
 import { Preparation } from "./Preparation";
+import { StudyBridge } from "./StudyBridge";
+import { WebBridge } from "./WebBridge";
 import { Explanation, Inline, languageName } from "./Notation";
 import css from "./manuals.module.css";
 
@@ -401,6 +403,8 @@ function Work({
             {["cpp-11", "cpp-project-11", "cpp-12", "cpp-project-12"].includes(
               work.id,
             ) && <Preparation resize={work.id.endsWith("-12")} />}
+            {work.track === "cpp" && <StudyBridge workId={work.id} />}
+            {work.track === "frontend" && <WebBridge workId={work.id} />}
           </section>
           {book && ops && (
             <Environment

@@ -17,8 +17,15 @@ test("Поиск: быстрый переход, смена раздела и в
   await select.getByRole("button", { name: /^Программа/ }).click();
   await expect(page.locator("main a.unit").first()).toHaveAttribute(
     "href",
+    /^\/course\/frontend\//,
+  );
+  await expect(page.locator('main a.unit[href^="/manuals/"]')).toHaveCount(0);
+  await select.getByRole("button", { name: /^Методички и архив/ }).click();
+  await expect(page.locator("main a.unit").first()).toHaveAttribute(
+    "href",
     /^\/manuals\//,
   );
+  await expect(page.locator('main a.unit[href^="/course/"]')).toHaveCount(0);
   await input.fill("no-results__dfec3a4d10");
   await expect(
     page.getByRole("heading", { name: "Совпадений нет." }),

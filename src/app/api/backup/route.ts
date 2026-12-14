@@ -73,7 +73,11 @@ export const POST = endpoint(async request => {
     const summary={
       notes:merge(data.notes,n=>Boolean(seenNote.get(n.id)),n=>{addNote.run(n.id,n.title,n.body,n.updatedAt);}),
       cards:merge(data.cards,c=>Boolean(seenCard.get(c.id)),c=>{addCard.run(c.id,c.front,c.back,c.streak,c.dueAt,c.lastReviewedAt);}),
-      settings:merge(data.settings,s=>s.id.startsWith('lab_')||Boolean(seenSetting.get(s.id)),s=>{addSetting.run(s.id,s.value);}),
+      // A portable JSON file cannot grant consent on the receiving computer.
+      // Count the exclusions in both the preview and the transactional merge.
+      settings:merge(data.settings,
+        s=>s.id.startsWith('lab_') || s.id==='localMentorEnabled' || s.id==='mentorHistory' || Boolean(seenSetting.get(s.id)),
+        s=>{addSetting.run(s.id,s.value);}),
       attempts:merge(data.attempts,a=>Boolean(seenArchive.get(a.id)||seenAttempt.get(a.lessonId,a.createdAt,a.trackId,a.choice,a.correct)),a=>{addAttempt.run(a.id,a.trackId,a.lessonId,a.choice,a.correct,a.createdAt);}),
     };
     if (applying) { db.exec('COMMIT'); return json({summary}); }

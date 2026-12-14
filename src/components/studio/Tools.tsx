@@ -187,6 +187,16 @@ export function Settings() {
       values: { normal: "Обычный", large: "Крупный", small: "Мелкий" },
     },
     {
+      key: "graphics",
+      title: "Трёхмерная сцена на главной",
+      values: {
+        auto: "Авто",
+        low: "Экономно",
+        high: "Детально",
+        static: "Без 3D",
+      },
+    },
+    {
       key: "density",
       title: "Плотность",
       values: { normal: "Свободная", compact: "Компактная" },

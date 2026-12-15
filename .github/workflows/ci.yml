@@ -1,0 +1,24 @@
+name: Проверка Dev Academy
+on:
+  pull_request:
+  push:
+    branches: [main, 'feature/**']
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: node --test runtime/runner.test.mts scripts/data-snapshots.test.mjs scripts/local-control.test.mjs scripts/doctor.test.mjs
+      - run: node --test examples/capstone/flow.test.mjs examples/devops-labs/flow.test.mjs
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high

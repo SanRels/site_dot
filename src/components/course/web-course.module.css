@@ -1,0 +1,185 @@
+.lab {
+  --wash: color-mix(in srgb, var(--tone) 9%, var(--surface));
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.lab h3 {
+  font-weight: 750;
+  font-size: clamp(1.15rem, 2cqi, 1.35rem);
+}
+.lab strong {
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+}
+.board {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.inspector {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  gap: 0.8rem;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.lab button {
+  min-height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  padding: 0.55rem 0.85rem;
+  font-weight: 660;
+  line-height: 1.35;
+  font-size: 0.92rem;
+  background: var(--raised);
+  color: var(--ink);
+}
+.lab button:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--tone);
+}
+.lab button[aria-pressed="true"] {
+  background: var(--wash);
+  color: var(--tone);
+  box-shadow: inset 0 -3px 0 var(--tone);
+}
+.lab .reset {
+  color: var(--muted);
+  background: transparent;
+}
+.range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.2rem;
+}
+.range span {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 0.93rem;
+}
+.range input {
+  margin: 0;
+  width: 100%;
+  height: 1.7rem;
+  accent-color: var(--tone);
+  cursor: pointer;
+}
+.canvas {
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  padding: 1.15rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  min-height: 12rem;
+  background-color: var(--surface);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.stage {
+  margin-inline: auto;
+  width: max-content;
+  display: grid;
+  color: var(--ink);
+  font-weight: 740;
+  line-height: 1.25;
+}
+.margin {
+  display: flex;
+  width: max-content;
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--amber) 24%, transparent) 0 3px,
+    transparent 3px 8px
+  );
+  outline: 1px dashed var(--amber);
+  outline-offset: 3px;
+}
+.box {
+  flex: none;
+  border: solid var(--ice);
+  background: color-mix(in srgb, var(--ice) 22%, var(--surface));
+}
+.box > div {
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  min-height: 3.2rem;
+  font-size: 0.93rem;
+}
+.flex,
+.grid {
+  outline: 1px dashed var(--tone);
+  outline-offset: 4px;
+  background: var(--wash);
+}
+.flex {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-content: space-evenly;
+}
+.flex span {
+  flex: 0 0 100px;
+}
+.grid {
+  display: grid;
+}
+.grid span {
+  min-height: 2.5rem;
+}
+.flex span,
+.grid span {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border-radius: 0.6rem;
+  color: var(--tone);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--tone) 60%, var(--line));
+  font-variant-numeric: tabular-nums;
+}
+.grid span:nth-child(3),
+.flex span:last-child {
+  background: var(--tone);
+  color: var(--on);
+}
+.lab .readout {
+  border-inline-start: 3px solid var(--tone);
+  padding-inline-start: 1rem;
+}
+.lab .code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: #0b1220;
+  color: #c6e8f3;
+  font:
+    0.92rem/1.6 ui-monospace,
+    monospace;
+  padding: 0.95rem 1rem;
+}
+@container (min-width: 46rem) {
+  .board {
+    grid-template-columns: minmax(14rem, 28%) minmax(0, 1fr);
+  }
+}
+@media (forced-colors: active) {
+  .lab button[aria-pressed="true"] {
+    outline: double;
+    outline-offset: -5px;
+  }
+}
